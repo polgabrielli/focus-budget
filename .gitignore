@@ -5,7 +5,8 @@ code/.certs/
 code/server/backups/
 **/backups/
 *backup*.json
-docs/
+docs/*
+!docs/focus-budget.fig
 *.pem
 *.key
 *.crt

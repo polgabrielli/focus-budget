@@ -75,4 +75,53 @@ describe('ReportsAndAiModal Component (Fase 4)', () => {
       expect(screen.getByRole('status')).toHaveTextContent(/solo permite direcciones de tu red local/i);
     });
   });
+
+  it('imports a native Focus Budget CSV directly via preview and saves transactions to Dexie', async () => {
+    render(
+      <BudgetProvider>
+        <ReportsAndAiModal onClose={vi.fn()} />
+      </BudgetProvider>
+    );
+
+    // Wait for categories to seed
+    await waitFor(async () => {
+      expect(await db.categories.count()).toBeGreaterThan(0);
+    });
+
+    // Switch to Importar CSV mode
+    fireEvent.click(screen.getByRole('button', { name: /Importar CSV/i }));
+
+    const csvContent =
+      'Fecha;Tipo;Categoría;Sub-etiqueta;Monto;Moneda;Nota\n' +
+      '2026-11-15;Gasto;Súper y Almacén;Supermercado;25000;ARS;Compra semanal\n' +
+      '2026-11-16;Gasto;Mascotas;;9500;ARS;Alimento perro';
+
+    const file = new File([csvContent], 'gastos_noviembre.csv', { type: 'text/csv' });
+    Object.defineProperty(file, 'text', {
+      value: () => Promise.resolve(csvContent),
+    });
+
+    const input = screen.getByLabelText(/Seleccionar archivo CSV/i);
+    fireEvent.change(input, { target: { files: [file] } });
+
+    // Native format skips column mapper and goes straight to preview
+    await waitFor(() => {
+      expect(screen.getByText(/Importar 2 movimientos/i)).toBeInTheDocument();
+    });
+
+    // Unmatched category warning appears for "Mascotas"
+    expect(screen.getByText(/Categorías no reconocidas/i)).toBeInTheDocument();
+
+    // Confirm import
+    fireEvent.click(screen.getByRole('button', { name: /Importar 2 movimientos/i }));
+
+    await waitFor(() => {
+      expect(screen.getByRole('status')).toHaveTextContent(/2 movimientos importados/i);
+    });
+
+    const saved = await db.transactions.toArray();
+    expect(saved).toHaveLength(2);
+    expect(saved.find((t) => t.note === 'Compra semanal')?.categoryId).toBe('cat-super');
+    expect(saved.find((t) => t.note === 'Alimento perro')?.categoryId).toBe('cat-despues-veo');
+  });
 });

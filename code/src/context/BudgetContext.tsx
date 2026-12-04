@@ -91,6 +91,17 @@ interface BudgetContextType {
     reminderId?: string | null;
     date?: string;
   }) => Promise<Transaction>;
+  importTransactions: (
+    items: Array<{
+      amount: number;
+      categoryId: string;
+      subTag?: string | null;
+      note?: string;
+      type: TransactionType;
+      currency: CurrencyCode;
+      date: string;
+    }>
+  ) => Promise<number>;
   updateTransaction: (
     id: string,
     updates: Partial<Pick<Transaction, 'amount' | 'categoryId' | 'subTag' | 'note' | 'date' | 'currency' | 'type' | 'exchangeRate'>>
@@ -524,6 +535,58 @@ export const BudgetProvider: React.FC<{ children: React.ReactNode }> = ({ childr
     date?: string;
   }): Promise<Transaction> => {
     return addTransactionInternal(params);
+  };
+
+  // Bulk import transactions (e.g. from CSV)
+  const importTransactions = async (
+    items: Array<{
+      amount: number;
+      categoryId: string;
+      subTag?: string | null;
+      note?: string;
+      type: TransactionType;
+      currency: CurrencyCode;
+      date: string;
+    }>
+  ): Promise<number> => {
+    if (!Array.isArray(items) || items.length === 0) return 0;
+
+    const nowIso = new Date().toISOString();
+    const activeRate = exchangeRate?.venta || 1400;
+
+    const newTxs: Transaction[] = items
+      .filter(
+        (item) =>
+          typeof item.amount === 'number' &&
+          Number.isFinite(item.amount) &&
+          item.amount > 0 &&
+          typeof item.date === 'string' &&
+          /^\d{4}-\d{2}-\d{2}$/.test(item.date) &&
+          typeof item.categoryId === 'string' &&
+          item.categoryId.trim().length > 0
+      )
+      .map((item) => ({
+        id: generateUUID(),
+        amount: Math.round(item.amount * 100) / 100,
+        type: item.type === 'income' ? 'income' : 'expense',
+        categoryId: item.categoryId.trim().slice(0, 64),
+        subTag: item.subTag ? item.subTag.trim().slice(0, 40) : null,
+        currency: item.currency === 'USD' ? 'USD' : 'ARS',
+        exchangeRate: activeRate,
+        date: item.date,
+        note: item.note ? item.note.trim().slice(0, 300) : '',
+        commitmentId: null,
+        reminderId: null,
+        createdAt: nowIso,
+        updatedAt: nowIso,
+        deletedAt: null,
+      }));
+
+    if (newTxs.length === 0) return 0;
+
+    await db.transactions.bulkAdd(newTxs);
+    await refreshData();
+    return newTxs.length;
   };
 
   // Update existing transaction (edit amount, category, subTag, note, date, currency, exchangeRate)
@@ -1180,6 +1243,7 @@ export const BudgetProvider: React.FC<{ children: React.ReactNode }> = ({ childr
         removeSubTagFromCategory,
         resetCategoriesToDefault,
         addTransaction,
+        importTransactions,
         updateTransaction,
         undoLastTransaction,
         dismissUndo,

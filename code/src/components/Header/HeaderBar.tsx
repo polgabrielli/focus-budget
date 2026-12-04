@@ -50,16 +50,16 @@ export const HeaderBar: React.FC = () => {
           </div>
 
           <div className="flex items-center gap-1.5 shrink-0">
-            {/* Reports, AI & Backup trigger */}
+            {/* Reports, Import/Export, AI & Backup trigger */}
             <button
               type="button"
               onClick={() => setIsReportsOpen(true)}
               className="flex items-center gap-1.5 px-2.5 py-1.5 min-h-[34px] rounded-lg text-xs font-semibold bg-surface hover:bg-surfaceHighlight text-slate-200 border border-surfaceBorder active-press"
-              title="Exportar a Excel/CSV, Prompt para IA y Sincronización"
-              aria-label="Abrir reportes, IA y respaldo"
+              title="Importar y exportar Excel/CSV, Prompt para IA y Sincronización"
+              aria-label="Abrir datos, IA y respaldo"
             >
               <SlidersHorizontal className="w-3.5 h-3.5 text-indigo-400" />
-              <span>IA & Export</span>
+              <span>Datos e IA</span>
             </button>
           </div>
         </div>
