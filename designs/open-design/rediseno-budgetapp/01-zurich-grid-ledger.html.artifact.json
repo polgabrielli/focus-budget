@@ -1,0 +1,18 @@
+{
+  "version": 1,
+  "kind": "html",
+  "title": "01-zurich-grid-ledger.html",
+  "entry": "01-zurich-grid-ledger.html",
+  "renderer": "html",
+  "status": "complete",
+  "exports": [
+    "html",
+    "pdf",
+    "zip"
+  ],
+  "createdAt": "2026-10-23T04:28:35.553Z",
+  "updatedAt": "2026-10-23T04:28:35.554Z",
+  "metadata": {
+    "inferred": true
+  }
+}

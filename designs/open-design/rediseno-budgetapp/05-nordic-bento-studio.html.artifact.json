@@ -1,0 +1,18 @@
+{
+  "version": 1,
+  "kind": "html",
+  "title": "05-nordic-bento-studio.html",
+  "entry": "05-nordic-bento-studio.html",
+  "renderer": "html",
+  "status": "complete",
+  "exports": [
+    "html",
+    "pdf",
+    "zip"
+  ],
+  "createdAt": "2026-10-23T04:28:37.329Z",
+  "updatedAt": "2026-10-23T04:28:37.330Z",
+  "metadata": {
+    "inferred": true
+  }
+}

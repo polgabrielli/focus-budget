@@ -1,0 +1,18 @@
+{
+  "version": 1,
+  "kind": "html",
+  "title": "07-botanical-mist-silk.html",
+  "entry": "07-botanical-mist-silk.html",
+  "renderer": "html",
+  "status": "complete",
+  "exports": [
+    "html",
+    "pdf",
+    "zip"
+  ],
+  "createdAt": "2026-10-23T17:17:07.317Z",
+  "updatedAt": "2026-10-23T17:17:07.319Z",
+  "metadata": {
+    "inferred": true
+  }
+}

@@ -1,0 +1,19 @@
+{
+  "version": 1,
+  "kind": "markdown-document",
+  "title": "DS-08-Serene-Original-ADHD.md",
+  "entry": "DS-08-Serene-Original-ADHD.md",
+  "renderer": "markdown",
+  "status": "complete",
+  "exports": [
+    "md",
+    "html",
+    "pdf",
+    "zip"
+  ],
+  "createdAt": "2026-10-23T18:13:00.000Z",
+  "updatedAt": "2026-10-23T18:13:00.000Z",
+  "metadata": {
+    "inferred": true
+  }
+}

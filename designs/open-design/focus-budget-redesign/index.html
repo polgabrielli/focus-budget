@@ -1,0 +1,1544 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <title>Focus Budget · Laboratorio de Rediseño Estético</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:ital,opsz,wght@0,9..40,400..800;1,9..40,400..700&family=Fraunces:opsz,wght@9..144,600;9..144,700&family=JetBrains+Mono:wght@500;600;700;800&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
+  <style>
+    /* ==========================================================================
+       1. THEME PRESETS (5 DIRECCIONES ESTÉTICAS)
+       ========================================================================== */
+    :root,
+    [data-theme="current"] {
+      --theme-name: "Actual (Slate & Indigo)";
+      --bg-outer: #05070A;
+      --bg-canvas: #0A0D12;
+      --bg-surface: #121721;
+      --bg-elevated: #171E2B;
+      --bg-glass: rgba(18, 23, 33, 0.88);
+      --text-primary: #F1F5F9;
+      --text-secondary: #94A3B8;
+      --text-muted: #64748B;
+      --border-subtle: #242F42;
+      --border-strong: #334155;
+      --accent: #6366F1;
+      --accent-soft: rgba(99, 102, 241, 0.16);
+      --accent-text: #818CF8;
+      --income: #10B981;
+      --expense: #F43F5E;
+      --warning: #F59E0B;
+      --dial-track: #1A2232;
+      --dial-screen-bg: transparent;
+      --card-shadow: 0 4px 20px -4px rgba(0, 0, 0, 0.35);
+      --btn-shadow: none;
+      --border-width: 1px;
+      --radius-card: 16px;
+      --radius-tile: 16px;
+      --radius-pill: 12px;
+      --font-ui: -apple-system, BlinkMacSystemFont, "Plus Jakarta Sans", sans-serif;
+      --font-display: "Plus Jakarta Sans", sans-serif;
+      --font-num: "Plus Jakarta Sans", sans-serif;
+      --aurora-display: none;
+    }
+
+    /* DIRECCIÓN 2: OBSIDIAN EMERALD (Revolut / Linear OLED) */
+    [data-theme="obsidian"] {
+      --theme-name: "Obsidian Emerald (OLED Fintech)";
+      --bg-outer: #020305;
+      --bg-canvas: #06080B;
+      --bg-surface: #0D1117;
+      --bg-elevated: #151B24;
+      --bg-glass: rgba(13, 17, 23, 0.82);
+      --text-primary: #FAFAFA;
+      --text-secondary: #A1A1AA;
+      --text-muted: #52525B;
+      --border-subtle: rgba(255, 255, 255, 0.08);
+      --border-strong: rgba(16, 185, 129, 0.35);
+      --accent: #10B981;
+      --accent-soft: rgba(16, 185, 129, 0.15);
+      --accent-text: #34D399;
+      --income: #10B981;
+      --expense: #FB7185;
+      --warning: #FBBF24;
+      --dial-track: #141A23;
+      --dial-screen-bg: radial-gradient(circle at center, rgba(16, 185, 129, 0.07) 0%, transparent 70%);
+      --card-shadow: 0 12px 32px -8px rgba(0, 0, 0, 0.7), inset 0 1px 0 rgba(255, 255, 255, 0.06);
+      --btn-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08);
+      --border-width: 1px;
+      --radius-card: 22px;
+      --radius-tile: 18px;
+      --radius-pill: 999px;
+      --font-ui: "DM Sans", sans-serif;
+      --font-display: "Space Grotesk", sans-serif;
+      --font-num: "JetBrains Mono", monospace;
+      --aurora-display: block;
+    }
+
+    /* DIRECCIÓN 3: PAPEL CÁLIDO & BOSQUE (Editorial / Calma Visual) */
+    [data-theme="editorial"] {
+      --theme-name: "Papel Cálido & Bosque (Editorial)";
+      --bg-outer: #E5E0D5;
+      --bg-canvas: #F6F3EC;
+      --bg-surface: #FFFFFF;
+      --bg-elevated: #EFECE4;
+      --bg-glass: rgba(246, 243, 236, 0.9);
+      --text-primary: #1C1917;
+      --text-secondary: #57534E;
+      --text-muted: #8A847C;
+      --border-subtle: #E2DDD3;
+      --border-strong: #C7C0B3;
+      --accent: #1B5E43;
+      --accent-soft: rgba(27, 94, 67, 0.12);
+      --accent-text: #1B5E43;
+      --income: #15803D;
+      --expense: #C2410C;
+      --warning: #B45309;
+      --dial-track: #EAE5DC;
+      --dial-screen-bg: transparent;
+      --card-shadow: 0 4px 14px -4px rgba(28, 25, 23, 0.06), 0 1px 2px rgba(28, 25, 23, 0.04);
+      --btn-shadow: 0 1px 2px rgba(28, 25, 23, 0.05);
+      --border-width: 1px;
+      --radius-card: 20px;
+      --radius-tile: 16px;
+      --radius-pill: 12px;
+      --font-ui: "Plus Jakarta Sans", sans-serif;
+      --font-display: "Fraunces", Georgia, serif;
+      --font-num: "JetBrains Mono", monospace;
+      --aurora-display: none;
+    }
+
+    /* DIRECCIÓN 4: TEENAGE HARDWARE (Calculadora Táctil / Industrial) */
+    [data-theme="hardware"] {
+      --theme-name: "Teenage Hardware (Táctil / Industrial)";
+      --bg-outer: #C8C4B9;
+      --bg-canvas: #E4E1D8;
+      --bg-surface: #F2EFE9;
+      --bg-elevated: #D8D4C8;
+      --bg-glass: rgba(228, 225, 216, 0.94);
+      --text-primary: #141413;
+      --text-secondary: #4A4945;
+      --text-muted: #78766F;
+      --border-subtle: #BDB8AC;
+      --border-strong: #141413;
+      --accent: #FF4F17;
+      --accent-soft: rgba(255, 79, 23, 0.14);
+      --accent-text: #D93800;
+      --income: #0D9488;
+      --expense: #E11D48;
+      --warning: #D97706;
+      --dial-track: #CFD2C6;
+      --dial-screen-bg: #161917;
+      --card-shadow: 0 3px 0 #BDB8AC;
+      --btn-shadow: 0 3px 0 #B5B0A4;
+      --border-width: 1.5px;
+      --radius-card: 12px;
+      --radius-tile: 10px;
+      --radius-pill: 8px;
+      --font-ui: "Space Grotesk", sans-serif;
+      --font-display: "Space Grotesk", sans-serif;
+      --font-num: "JetBrains Mono", monospace;
+      --aurora-display: none;
+    }
+
+    /* DIRECCIÓN 5: NEOBRUTALISTA POP (Alto Contraste / Bordes Marcados) */
+    [data-theme="neobrutal"] {
+      --theme-name: "Neobrutalista (Alto Contraste)";
+      --bg-outer: #12101B;
+      --bg-canvas: #181623;
+      --bg-surface: #221F30;
+      --bg-elevated: #2D2940;
+      --bg-glass: rgba(24, 22, 35, 0.95);
+      --text-primary: #FFFFFF;
+      --text-secondary: #D4D0E8;
+      --text-muted: #8E88B0;
+      --border-subtle: #000000;
+      --border-strong: #A3E635;
+      --accent: #A3E635;
+      --accent-soft: rgba(163, 230, 53, 0.2);
+      --accent-text: #A3E635;
+      --income: #4ADE80;
+      --expense: #FF6B6B;
+      --warning: #FACC15;
+      --dial-track: #2D2940;
+      --dial-screen-bg: transparent;
+      --card-shadow: 4px 4px 0px #000000;
+      --btn-shadow: 3px 3px 0px #000000;
+      --border-width: 2px;
+      --radius-card: 14px;
+      --radius-tile: 12px;
+      --radius-pill: 10px;
+      --font-ui: "Plus Jakarta Sans", sans-serif;
+      --font-display: "Space Grotesk", sans-serif;
+      --font-num: "JetBrains Mono", monospace;
+      --aurora-display: none;
+    }
+
+    /* ==========================================================================
+       2. LAYOUT & STUDIO WORKBENCH
+       ========================================================================== */
+    *, *::before, *::after {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    body {
+      margin: 0;
+      background: #0B0E14;
+      color: #F1F5F9;
+      font-family: "Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, sans-serif;
+      min-height: 100dvh;
+      display: flex;
+      flex-direction: column;
+    }
+
+    .workbench {
+      display: grid;
+      grid-template-columns: 350px 1fr;
+      min-height: 100dvh;
+    }
+
+    @media (max-width: 900px) {
+      .workbench {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    /* LEFT SIDEBAR: CUSTOMIZATION CONTROLS */
+    .studio-panel {
+      background: #0F141D;
+      border-right: 1px solid #1E293B;
+      padding: 20px;
+      display: flex;
+      flex-direction: column;
+      gap: 18px;
+      overflow-y: auto;
+      max-height: 100dvh;
+      position: sticky;
+      top: 0;
+    }
+
+    @media (max-width: 900px) {
+      .studio-panel {
+        max-height: none;
+        position: static;
+        border-right: none;
+        border-bottom: 1px solid #1E293B;
+      }
+    }
+
+    .studio-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 11px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      color: #818CF8;
+      background: rgba(99, 102, 241, 0.12);
+      border: 1px solid rgba(99, 102, 241, 0.28);
+      padding: 4px 10px;
+      border-radius: 999px;
+      width: fit-content;
+    }
+
+    .studio-title {
+      font-size: 18px;
+      font-weight: 800;
+      margin: 4px 0 2px;
+      color: #F8FAFC;
+      letter-spacing: -0.02em;
+    }
+
+    .studio-sub {
+      font-size: 12.5px;
+      color: #94A3B8;
+      margin: 0;
+      line-height: 1.45;
+    }
+
+    .control-group {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .control-label {
+      font-size: 11px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: #94A3B8;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+
+    .theme-list {
+      display: flex;
+      flex-direction: column;
+      gap: 7px;
+    }
+
+    .theme-btn {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      width: 100%;
+      padding: 10px 12px;
+      border-radius: 12px;
+      background: #161D2A;
+      border: 1px solid #263147;
+      color: #E2E8F0;
+      cursor: pointer;
+      text-align: left;
+      transition: all 0.15s ease;
+    }
+
+    .theme-btn:hover {
+      border-color: #475569;
+      background: #1C2536;
+    }
+
+    .theme-btn.active {
+      background: rgba(99, 102, 241, 0.16);
+      border-color: #6366F1;
+      box-shadow: 0 0 0 1px #6366F1;
+    }
+
+    .theme-swatch {
+      width: 28px;
+      height: 28px;
+      border-radius: 8px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+      border: 1px solid rgba(255,255,255,0.15);
+      position: relative;
+      overflow: hidden;
+    }
+
+    .theme-swatch-dot {
+      width: 12px;
+      height: 12px;
+      border-radius: 999px;
+    }
+
+    .theme-info {
+      display: flex;
+      flex-direction: column;
+      min-width: 0;
+    }
+
+    .theme-name {
+      font-size: 13px;
+      font-weight: 700;
+      color: #F8FAFC;
+    }
+
+    .theme-desc {
+      font-size: 11px;
+      color: #94A3B8;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    /* Swatch pills for Accent Override */
+    .accent-row {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .accent-swatch {
+      width: 30px;
+      height: 30px;
+      border-radius: 999px;
+      border: 2px solid transparent;
+      cursor: pointer;
+      transition: transform 0.12s ease;
+    }
+
+    .accent-swatch:hover {
+      transform: scale(1.1);
+    }
+
+    .accent-swatch.active {
+      border-color: #FFFFFF;
+      box-shadow: 0 0 0 2px #0F141D, 0 0 0 4px #FFFFFF;
+    }
+
+    .segmented-row {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 6px;
+      background: #141A26;
+      padding: 4px;
+      border-radius: 10px;
+      border: 1px solid #242F42;
+    }
+
+    .seg-btn {
+      padding: 7px 6px;
+      font-size: 11.5px;
+      font-weight: 600;
+      border-radius: 7px;
+      border: none;
+      background: transparent;
+      color: #94A3B8;
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+
+    .seg-btn.active {
+      background: #253047;
+      color: #FFFFFF;
+      box-shadow: 0 1px 3px rgba(0,0,0,0.3);
+    }
+
+    .token-readout {
+      background: #0A0D14;
+      border: 1px solid #1E293B;
+      border-radius: 10px;
+      padding: 10px 12px;
+      font-family: "JetBrains Mono", monospace;
+      font-size: 11px;
+      color: #94A3B8;
+      line-height: 1.55;
+    }
+
+    /* ==========================================================================
+       3. PHONE STAGE & FRAME
+       ========================================================================== */
+    .phone-stage {
+      background: var(--bg-outer);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 28px 16px;
+      transition: background 0.3s ease;
+      position: relative;
+      overflow: hidden;
+    }
+
+    .phone-frame {
+      width: 100%;
+      max-width: 412px;
+      min-height: 820px;
+      background: var(--bg-canvas);
+      color: var(--text-primary);
+      font-family: var(--font-ui);
+      border-radius: 42px;
+      border: 8px solid #1E2430;
+      box-shadow: 0 30px 70px -15px rgba(0, 0, 0, 0.65), 0 0 0 1px rgba(255,255,255,0.08);
+      display: flex;
+      flex-direction: column;
+      position: relative;
+      overflow: hidden;
+      transition: background 0.25s ease, color 0.25s ease;
+    }
+
+    /* Subtle Aurora glow for Obsidian theme */
+    .aurora-glow {
+      display: var(--aurora-display);
+      position: absolute;
+      top: -60px;
+      left: 50%;
+      transform: translateX(-50%);
+      width: 320px;
+      height: 220px;
+      background: radial-gradient(circle, var(--accent-soft) 0%, transparent 70%);
+      filter: blur(28px);
+      pointer-events: none;
+      z-index: 0;
+    }
+
+    /* Dynamic Island / Status Bar */
+    .status-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 12px 24px 6px;
+      font-size: 12px;
+      font-weight: 700;
+      color: var(--text-primary);
+      z-index: 2;
+    }
+
+    .dynamic-island {
+      width: 96px;
+      height: 22px;
+      background: #000000;
+      border-radius: 999px;
+    }
+
+    /* ==========================================================================
+       4. FOCUS BUDGET APP COMPONENTS (THEMED VIA CSS VARIABLES)
+       ========================================================================== */
+    .app-content {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      padding: 4px 16px 96px;
+      gap: 11px;
+      z-index: 1;
+    }
+
+    /* Header Bar */
+    .app-header {
+      display: flex;
+      flex-direction: column;
+      gap: 9px;
+    }
+
+    .brand-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    .brand-title {
+      font-family: var(--font-display);
+      font-size: 18px;
+      font-weight: 800;
+      letter-spacing: -0.02em;
+      margin: 0;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .brand-dot {
+      width: 9px;
+      height: 9px;
+      border-radius: 999px;
+      background: var(--accent);
+      box-shadow: 0 0 10px var(--accent);
+    }
+
+    .header-actions {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .currency-pill,
+    .tool-pill {
+      background: var(--bg-surface);
+      border: var(--border-width) solid var(--border-subtle);
+      color: var(--text-primary);
+      padding: 6px 10px;
+      border-radius: var(--radius-pill);
+      font-size: 11.5px;
+      font-weight: 700;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      box-shadow: var(--btn-shadow);
+      transition: all 0.15s ease;
+    }
+
+    .currency-pill span.rate {
+      color: var(--accent-text);
+      font-family: var(--font-num);
+    }
+
+    /* Date & Month Row */
+    .date-row {
+      display: flex;
+      gap: 8px;
+      align-items: center;
+    }
+
+    .month-stepper {
+      display: flex;
+      align-items: center;
+      background: var(--bg-surface);
+      border: var(--border-width) solid var(--border-subtle);
+      border-radius: var(--radius-pill);
+      padding: 3px;
+      box-shadow: var(--btn-shadow);
+    }
+
+    .step-btn {
+      width: 26px;
+      height: 26px;
+      border: none;
+      background: transparent;
+      color: var(--text-secondary);
+      cursor: pointer;
+      border-radius: 6px;
+      font-weight: 700;
+    }
+
+    .month-label {
+      font-size: 12px;
+      font-weight: 700;
+      padding: 0 6px;
+      min-width: 88px;
+      text-align: center;
+    }
+
+    .preset-group {
+      flex: 1;
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      background: var(--bg-surface);
+      border: var(--border-width) solid var(--border-subtle);
+      border-radius: var(--radius-pill);
+      padding: 3px;
+      gap: 3px;
+      box-shadow: var(--btn-shadow);
+    }
+
+    .preset-btn {
+      border: none;
+      background: transparent;
+      color: var(--text-secondary);
+      font-size: 11.5px;
+      font-weight: 700;
+      padding: 5px 4px;
+      border-radius: calc(var(--radius-pill) - 3px);
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+
+    .preset-btn.active {
+      background: var(--accent);
+      color: #FFFFFF;
+    }
+
+    [data-theme="neobrutal"] .preset-btn.active {
+      color: #000000;
+    }
+
+    /* Radar Alert Strip */
+    .radar-strip {
+      background: var(--bg-surface);
+      border: var(--border-width) solid var(--border-subtle);
+      border-left: 3.5px solid var(--warning);
+      border-radius: var(--radius-pill);
+      padding: 8px 12px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 12px;
+      box-shadow: var(--card-shadow);
+      cursor: pointer;
+    }
+
+    .radar-left {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-weight: 600;
+    }
+
+    .radar-badge {
+      background: rgba(245, 158, 11, 0.18);
+      color: var(--warning);
+      font-family: var(--font-num);
+      font-weight: 700;
+      font-size: 11px;
+      padding: 2px 8px;
+      border-radius: 999px;
+    }
+
+    /* Main Budget Dial Card */
+    .dial-card {
+      background: var(--bg-surface);
+      border: var(--border-width) solid var(--border-subtle);
+      border-radius: var(--radius-card);
+      padding: 14px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 10px;
+      box-shadow: var(--card-shadow);
+      position: relative;
+    }
+
+    .mode-tabs {
+      width: 100%;
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      background: var(--bg-canvas);
+      border: var(--border-width) solid var(--border-subtle);
+      border-radius: var(--radius-pill);
+      padding: 3px;
+      gap: 4px;
+    }
+
+    .mode-tab {
+      border: none;
+      background: transparent;
+      color: var(--text-secondary);
+      font-size: 11.5px;
+      font-weight: 700;
+      padding: 6px 8px;
+      border-radius: calc(var(--radius-pill) - 3px);
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 5px;
+    }
+
+    .mode-tab.active {
+      background: var(--bg-elevated);
+      color: var(--text-primary);
+      border: 1px solid var(--border-subtle);
+    }
+
+    /* Ring Visualization */
+    .dial-ring-wrap {
+      position: relative;
+      width: 196px;
+      height: 196px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      border-radius: 999px;
+      background: var(--dial-screen-bg);
+    }
+
+    [data-theme="hardware"] .dial-ring-wrap {
+      border: 2px solid #141413;
+      box-shadow: inset 0 3px 8px rgba(0,0,0,0.45);
+    }
+
+    .dial-center {
+      position: absolute;
+      inset: 22px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+    }
+
+    .dial-caption {
+      font-size: 11px;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      color: var(--text-secondary);
+    }
+
+    [data-theme="hardware"] .dial-caption {
+      color: #9CA3AF;
+    }
+
+    .dial-balance {
+      font-family: var(--font-num);
+      font-size: 23px;
+      font-weight: 800;
+      letter-spacing: -0.03em;
+      margin: 2px 0 6px;
+      color: var(--text-primary);
+    }
+
+    [data-theme="hardware"] .dial-balance {
+      color: #F8FAFC;
+    }
+
+    .dial-mini-pills {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 4px 9px;
+      border-radius: 999px;
+      background: var(--bg-canvas);
+      border: 1px solid var(--border-subtle);
+      font-family: var(--font-num);
+      font-size: 11px;
+      font-weight: 700;
+    }
+
+    [data-theme="hardware"] .dial-mini-pills {
+      background: #232725;
+      border-color: #374151;
+    }
+
+    .inc-val { color: var(--income); }
+    .exp-val { color: var(--expense); }
+
+    /* Legend Pills */
+    .legend-row {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      gap: 6px;
+      width: 100%;
+    }
+
+    .legend-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      padding: 4px 9px;
+      border-radius: var(--radius-pill);
+      background: var(--bg-canvas);
+      border: var(--border-width) solid var(--border-subtle);
+      font-size: 11px;
+      font-weight: 600;
+      color: var(--text-primary);
+      cursor: pointer;
+      transition: transform 0.12s ease;
+    }
+
+    .legend-pill:hover {
+      transform: translateY(-1px);
+      border-color: var(--accent);
+    }
+
+    .legend-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 999px;
+    }
+
+    /* Expense / Income Switcher inside Dial */
+    .tx-type-row {
+      width: 100%;
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+      padding-top: 8px;
+      border-top: 1px solid var(--border-subtle);
+    }
+
+    .tx-btn {
+      padding: 9px 12px;
+      border-radius: var(--radius-pill);
+      font-size: 12px;
+      font-weight: 700;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      border: var(--border-width) solid var(--border-subtle);
+      background: var(--bg-canvas);
+      color: var(--text-secondary);
+      box-shadow: var(--btn-shadow);
+    }
+
+    .tx-btn.expense-active {
+      background: rgba(244, 63, 94, 0.14);
+      color: var(--expense);
+      border-color: var(--expense);
+    }
+
+    /* Category Section */
+    .sec-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 0 2px;
+    }
+
+    .sec-title {
+      font-size: 12px;
+      font-weight: 700;
+      color: var(--text-secondary);
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      margin: 0;
+    }
+
+    .sec-hint {
+      font-size: 11px;
+      color: var(--text-muted);
+    }
+
+    .cat-grid {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 8px;
+    }
+
+    .cat-grid.cols-3 {
+      grid-template-columns: repeat(3, 1fr);
+    }
+
+    .cat-tile {
+      background: var(--bg-surface);
+      border: var(--border-width) solid var(--border-subtle);
+      border-radius: var(--radius-tile);
+      padding: 10px 6px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: space-between;
+      min-height: 82px;
+      cursor: pointer;
+      box-shadow: var(--btn-shadow);
+      transition: transform 0.12s ease, border-color 0.15s ease;
+      color: var(--text-primary);
+    }
+
+    .cat-tile:hover {
+      transform: translateY(-2px);
+      border-color: var(--accent);
+    }
+
+    .cat-tile:active {
+      transform: scale(0.96);
+    }
+
+    .cat-icon-box {
+      width: 36px;
+      height: 36px;
+      border-radius: calc(var(--radius-tile) - 4px);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 17px;
+      margin-bottom: 5px;
+    }
+
+    .cat-name {
+      font-size: 11.5px;
+      font-weight: 700;
+      text-align: center;
+      line-height: 1.15;
+    }
+
+    .cat-amount {
+      font-family: var(--font-num);
+      font-size: 10.5px;
+      font-weight: 600;
+      color: var(--text-secondary);
+      margin-top: 3px;
+    }
+
+    /* Recent Transactions Card */
+    .recent-card {
+      background: var(--bg-surface);
+      border: var(--border-width) solid var(--border-subtle);
+      border-radius: var(--radius-card);
+      padding: 10px 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      box-shadow: var(--card-shadow);
+    }
+
+    .tx-item {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 6px 0;
+      border-bottom: 1px solid var(--border-subtle);
+      font-size: 12px;
+    }
+
+    .tx-item:last-child {
+      border-bottom: none;
+    }
+
+    .tx-item-left {
+      display: flex;
+      align-items: center;
+      gap: 9px;
+    }
+
+    .tx-chip {
+      font-size: 10px;
+      font-weight: 700;
+      padding: 2px 6px;
+      border-radius: 6px;
+      background: var(--accent-soft);
+      color: var(--accent-text);
+    }
+
+    /* Bottom Navigation */
+    .bottom-nav {
+      position: absolute;
+      bottom: 0;
+      left: 0;
+      right: 0;
+      background: var(--bg-glass);
+      backdrop-filter: blur(14px);
+      border-top: var(--border-width) solid var(--border-subtle);
+      padding: 8px 14px 16px;
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 8px;
+      z-index: 10;
+    }
+
+    .nav-tab {
+      border: none;
+      background: transparent;
+      color: var(--text-secondary);
+      padding: 7px 6px;
+      border-radius: var(--radius-pill);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 3px;
+      font-size: 11px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+
+    .nav-tab.active {
+      background: var(--accent-soft);
+      color: var(--accent-text);
+    }
+
+    /* Bottom Sheet Keypad Modal (Interactive Preview) */
+    .keypad-sheet {
+      position: absolute;
+      inset: 0;
+      background: rgba(0, 0, 0, 0.55);
+      backdrop-filter: blur(3px);
+      display: none;
+      flex-direction: column;
+      justify-content: flex-end;
+      z-index: 30;
+    }
+
+    .keypad-sheet.open {
+      display: flex;
+    }
+
+    .keypad-panel {
+      background: var(--bg-surface);
+      border-top: var(--border-width) solid var(--border-strong);
+      border-radius: 26px 26px 0 0;
+      padding: 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      box-shadow: 0 -16px 40px rgba(0,0,0,0.5);
+    }
+
+    .keypad-display {
+      background: var(--bg-canvas);
+      border: var(--border-width) solid var(--border-subtle);
+      border-radius: var(--radius-card);
+      padding: 12px 14px;
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+    }
+
+    .keypad-num {
+      font-family: var(--font-num);
+      font-size: 28px;
+      font-weight: 800;
+    }
+
+    .keys-grid {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 7px;
+    }
+
+    .key-btn {
+      background: var(--bg-elevated);
+      border: var(--border-width) solid var(--border-subtle);
+      color: var(--text-primary);
+      border-radius: var(--radius-tile);
+      height: 46px;
+      font-family: var(--font-num);
+      font-size: 17px;
+      font-weight: 700;
+      cursor: pointer;
+      box-shadow: var(--btn-shadow);
+    }
+
+    .key-btn.primary {
+      background: var(--accent);
+      color: #FFFFFF;
+      grid-column: span 2;
+    }
+  </style>
+</head>
+<body data-theme="obsidian">
+
+  <div class="workbench">
+    <!-- ==================== LEFT PANEL: ESTUDIO DE PERSONALIZACIÓN ==================== -->
+    <aside class="studio-panel">
+      <div>
+        <span class="studio-badge">✨ Open Design · Focus Budget</span>
+        <h1 class="studio-title">Laboratorio de Estética</h1>
+        <p class="studio-sub">
+          Probá las 5 direcciones visuales sobre tu app real. Tocá cualquier categoría en el teléfono para ver también el teclado táctil.
+        </p>
+      </div>
+
+      <!-- 1. Selector de Tema / Dirección Estética -->
+      <div class="control-group">
+        <div class="control-label">
+          <span>1. Dirección Estética</span>
+          <span id="active-theme-tag" style="color:#34D399">Obsidian</span>
+        </div>
+        <div class="theme-list">
+          <button class="theme-btn" data-set-theme="current">
+            <div class="theme-swatch" style="background:#0A0D12">
+              <span class="theme-swatch-dot" style="background:#6366F1"></span>
+            </div>
+            <div class="theme-info">
+              <span class="theme-name">A. Actual (Baseline)</span>
+              <span class="theme-desc">Slate oscuro + Indigo original</span>
+            </div>
+          </button>
+
+          <button class="theme-btn active" data-set-theme="obsidian">
+            <div class="theme-swatch" style="background:#06080B">
+              <span class="theme-swatch-dot" style="background:#10B981"></span>
+            </div>
+            <div class="theme-info">
+              <span class="theme-name">B. Obsidian Emerald (Revolut/Linear)</span>
+              <span class="theme-desc">OLED profundo, halo sutil y precisión mono</span>
+            </div>
+          </button>
+
+          <button class="theme-btn" data-set-theme="editorial">
+            <div class="theme-swatch" style="background:#F6F3EC; border-color:#C7C0B3">
+              <span class="theme-swatch-dot" style="background:#1B5E43"></span>
+            </div>
+            <div class="theme-info">
+              <span class="theme-name">C. Papel Cálido & Bosque (Editorial)</span>
+              <span class="theme-desc">Modo claro orgánico, serif + mono</span>
+            </div>
+          </button>
+
+          <button class="theme-btn" data-set-theme="hardware">
+            <div class="theme-swatch" style="background:#E4E1D8; border-color:#141413">
+              <span class="theme-swatch-dot" style="background:#FF4F17"></span>
+            </div>
+            <div class="theme-info">
+              <span class="theme-name">D. Teenage Hardware (Táctil)</span>
+              <span class="theme-desc">Relieve físico, visor LCD oscuro y naranja</span>
+            </div>
+          </button>
+
+          <button class="theme-btn" data-set-theme="neobrutal">
+            <div class="theme-swatch" style="background:#181623; border-color:#000">
+              <span class="theme-swatch-dot" style="background:#A3E635"></span>
+            </div>
+            <div class="theme-info">
+              <span class="theme-name">E. Neobrutalista Pop</span>
+              <span class="theme-desc">Bordes 2px, sombras duras y lima ácido</span>
+            </div>
+          </button>
+        </div>
+      </div>
+
+      <!-- 2. Personalización de Color de Acento -->
+      <div class="control-group">
+        <div class="control-label">
+          <span>2. Color de Acento Principal</span>
+        </div>
+        <div class="accent-row">
+          <button class="accent-swatch active" style="background:#10B981" data-accent="#10B981" title="Esmeralda"></button>
+          <button class="accent-swatch" style="background:#6366F1" data-accent="#6366F1" title="Índigo"></button>
+          <button class="accent-swatch" style="background:#FF4F17" data-accent="#FF4F17" title="Naranja Hardware"></button>
+          <button class="accent-swatch" style="background:#06B6D4" data-accent="#06B6D4" title="Cian Eléctrico"></button>
+          <button class="accent-swatch" style="background:#EC4899" data-accent="#EC4899" title="Rosa Coral"></button>
+          <button class="accent-swatch" style="background:#F59E0B" data-accent="#F59E0B" title="Ámbar Oro"></button>
+          <button class="accent-swatch" style="background:#1B5E43" data-accent="#1B5E43" title="Verde Bosque"></button>
+        </div>
+      </div>
+
+      <!-- 3. Geometría de Bordes -->
+      <div class="control-group">
+        <div class="control-label">
+          <span>3. Redondeo de Tarjetas y Botones</span>
+        </div>
+        <div class="segmented-row">
+          <button class="seg-btn" data-radius="sharp">Técnico (8px)</button>
+          <button class="seg-btn active" data-radius="soft">Suave (18px)</button>
+          <button class="seg-btn" data-radius="pill">Orgánico (26px)</button>
+        </div>
+      </div>
+
+      <!-- 4. Densidad de Categorías -->
+      <div class="control-group">
+        <div class="control-label">
+          <span>4. Grilla de Categorías</span>
+        </div>
+        <div class="segmented-row" style="grid-template-columns: 1fr 1fr">
+          <button class="seg-btn active" data-cols="4">4 Columnas (Actual)</button>
+          <button class="seg-btn" data-cols="3">3 Columnas (Amplia)</button>
+        </div>
+      </div>
+
+      <!-- Resumen de Tokens en vivo -->
+      <div class="token-readout" id="token-readout">
+        theme: "obsidian"<br/>
+        --bg-canvas: #06080B<br/>
+        --accent: #10B981<br/>
+        --font-num: "JetBrains Mono"
+      </div>
+    </aside>
+
+    <!-- ==================== RIGHT STAGE: INTERACTIVE FOCUS BUDGET APP ==================== -->
+    <main class="phone-stage">
+      <div class="phone-frame">
+        <div class="aurora-glow"></div>
+
+        <!-- iOS Status Bar -->
+        <div class="status-bar">
+          <span>23:45</span>
+          <div class="dynamic-island"></div>
+          <span>5G · 100%</span>
+        </div>
+
+        <div class="app-content">
+          <!-- 1. Header Bar -->
+          <header class="app-header">
+            <div class="brand-row">
+              <h2 class="brand-title">
+                <span class="brand-dot"></span>
+                <span>Focus Budget</span>
+              </h2>
+              <div class="header-actions">
+                <button class="currency-pill" id="toggle-currency" title="Cambiar moneda ARS / USD">
+                  <span id="curr-label">ARS $</span>
+                  <span class="rate">· 1.420</span>
+                </button>
+                <button class="tool-pill">⚙ IA &amp; Export</button>
+              </div>
+            </div>
+
+            <div class="date-row">
+              <div class="month-stepper">
+                <button class="step-btn">‹</button>
+                <span class="month-label">Octubre 2026</span>
+                <button class="step-btn">›</button>
+              </div>
+              <div class="preset-group">
+                <button class="preset-btn active">Hoy</button>
+                <button class="preset-btn">Ayer</button>
+                <button class="preset-btn">📅 Fecha</button>
+              </div>
+            </div>
+          </header>
+
+          <!-- 2. Radar Urgent Strip -->
+          <div class="radar-strip" id="radar-strip">
+            <div class="radar-left">
+              <span>⚡</span>
+              <span>Expensas y Luz vencen en 2 días</span>
+            </div>
+            <span class="radar-badge">$ 148.500</span>
+          </div>
+
+          <!-- 3. Interactive Budget Dial Card -->
+          <section class="dial-card">
+            <div class="mode-tabs">
+              <button class="mode-tab active" data-dial-mode="ring">◔ Anillo</button>
+              <button class="mode-tab" data-dial-mode="pace">⚡ Ritmo</button>
+              <button class="mode-tab" data-dial-mode="chips">★ Top Chips</button>
+            </div>
+
+            <!-- Ring Mode -->
+            <div id="dial-view-ring" style="display:flex; flex-direction:column; align-items:center; width:100%; gap:10px;">
+              <div class="dial-ring-wrap">
+                <svg viewBox="0 0 200 200" width="184" height="184" style="transform: rotate(-90deg)">
+                  <circle cx="100" cy="100" r="76" fill="transparent" stroke="var(--dial-track)" stroke-width="18"></circle>
+                  <!-- Supermercado 38% -->
+                  <circle cx="100" cy="100" r="76" fill="transparent" stroke="#10B981" stroke-width="18" stroke-dasharray="178 477" stroke-dashoffset="0"></circle>
+                  <!-- Casa 27% -->
+                  <circle cx="100" cy="100" r="76" fill="transparent" stroke="#6366F1" stroke-width="18" stroke-dasharray="124 477" stroke-dashoffset="-182"></circle>
+                  <!-- Hija 20% -->
+                  <circle cx="100" cy="100" r="76" fill="transparent" stroke="#EC4899" stroke-width="18" stroke-dasharray="91 477" stroke-dashoffset="-310"></circle>
+                  <!-- Comida 15% -->
+                  <circle cx="100" cy="100" r="76" fill="transparent" stroke="#F59E0B" stroke-width="18" stroke-dasharray="68 477" stroke-dashoffset="-405"></circle>
+                </svg>
+
+                <div class="dial-center">
+                  <span class="dial-caption" id="dial-center-label">Balance Mes</span>
+                  <div class="dial-balance" id="dial-center-amount">$ 842.500</div>
+                  <div class="dial-mini-pills">
+                    <span class="inc-val">↗ 1,95M</span>
+                    <span style="opacity:0.4">•</span>
+                    <span class="exp-val">↘ 1,10M</span>
+                  </div>
+                </div>
+              </div>
+
+              <div class="legend-row">
+                <button class="legend-pill" data-inspect="Super · $ 420.000 (38%)">
+                  <span class="legend-dot" style="background:#10B981"></span>
+                  <span>Super 38%</span>
+                </button>
+                <button class="legend-pill" data-inspect="Casa · $ 298.000 (27%)">
+                  <span class="legend-dot" style="background:#6366F1"></span>
+                  <span>Casa 27%</span>
+                </button>
+                <button class="legend-pill" data-inspect="Hija · $ 220.000 (20%)">
+                  <span class="legend-dot" style="background:#EC4899"></span>
+                  <span>Hija 20%</span>
+                </button>
+                <button class="legend-pill" data-inspect="Salidas · $ 165.000 (15%)">
+                  <span class="legend-dot" style="background:#F59E0B"></span>
+                  <span>Salidas 15%</span>
+                </button>
+              </div>
+            </div>
+
+            <div class="tx-type-row">
+              <button class="tx-btn expense-active">− Gastos</button>
+              <button class="tx-btn">+ Ingresos</button>
+            </div>
+          </section>
+
+          <!-- 4. Category Grid -->
+          <div class="sec-header">
+            <h3 class="sec-title">Categorías de Gasto</h3>
+            <span class="sec-hint">Tocá una para abrir teclado</span>
+          </div>
+
+          <section class="cat-grid" id="cat-grid">
+            <button class="cat-tile" data-open-keypad="Supermercado">
+              <div class="cat-icon-box" style="background:rgba(16,185,129,0.16); color:#10B981">🛒</div>
+              <span class="cat-name">Super</span>
+              <span class="cat-amount">$ 420k</span>
+            </button>
+
+            <button class="cat-tile" data-open-keypad="Casa & Servicios">
+              <div class="cat-icon-box" style="background:rgba(99,102,241,0.16); color:#6366F1">🏠</div>
+              <span class="cat-name">Casa</span>
+              <span class="cat-amount">$ 298k</span>
+            </button>
+
+            <button class="cat-tile" data-open-keypad="Hija">
+              <div class="cat-icon-box" style="background:rgba(236,72,153,0.16); color:#EC4899">🎒</div>
+              <span class="cat-name">Hija</span>
+              <span class="cat-amount">$ 220k</span>
+            </button>
+
+            <button class="cat-tile" data-open-keypad="Comida & Salidas">
+              <div class="cat-icon-box" style="background:rgba(245,158,11,0.16); color:#F59E0B">🍕</div>
+              <span class="cat-name">Salidas</span>
+              <span class="cat-amount">$ 165k</span>
+            </button>
+
+            <button class="cat-tile" data-open-keypad="Auto & Nafta">
+              <div class="cat-icon-box" style="background:rgba(6,182,212,0.16); color:#06B6D4">⛽</div>
+              <span class="cat-name">Auto</span>
+              <span class="cat-amount">$ 94k</span>
+            </button>
+
+            <button class="cat-tile" data-open-keypad="Salud & Farmacia">
+              <div class="cat-icon-box" style="background:rgba(168,85,247,0.16); color:#A855F7">💊</div>
+              <span class="cat-name">Salud</span>
+              <span class="cat-amount">$ 48k</span>
+            </button>
+
+            <button class="cat-tile" data-open-keypad="Suscripciones">
+              <div class="cat-icon-box" style="background:rgba(59,130,246,0.16); color:#3B82F6">⚡</div>
+              <span class="cat-name">Fijos</span>
+              <span class="cat-amount">$ 35k</span>
+            </button>
+
+            <button class="cat-tile" style="border-style:dashed" data-open-keypad="Después veo">
+              <div class="cat-icon-box" style="background:rgba(148,163,184,0.14); color:#94A3B8">📥</div>
+              <span class="cat-name">Después veo</span>
+              <span class="cat-amount">2 pend.</span>
+            </button>
+          </section>
+
+          <!-- 5. Recent Movements Preview -->
+          <section class="recent-card">
+            <div class="sec-header">
+              <h3 class="sec-title">Últimos movimientos</h3>
+              <span class="sec-hint">Ver todos ›</span>
+            </div>
+            <div class="tx-item">
+              <div class="tx-item-left">
+                <span>🛒</span>
+                <div>
+                  <div style="font-weight:700">Coto Digital</div>
+                  <span class="tx-chip">Carnicería</span>
+                </div>
+              </div>
+              <span style="font-family:var(--font-num); font-weight:700; color:var(--expense)">− $ 64.200</span>
+            </div>
+            <div class="tx-item">
+              <div class="tx-item-left">
+                <span>🎒</span>
+                <div>
+                  <div style="font-weight:700">Colegio cuota oct</div>
+                  <span class="tx-chip">Colegio</span>
+                </div>
+              </div>
+              <span style="font-family:var(--font-num); font-weight:700; color:var(--expense)">− $ 145.000</span>
+            </div>
+          </section>
+        </div>
+
+        <!-- Interactive Keypad Bottom Sheet -->
+        <div class="keypad-sheet" id="keypad-sheet">
+          <div class="keypad-panel">
+            <div style="display:flex; justify-content:space-between; align-items:center;">
+              <span style="font-size:13px; font-weight:800;" id="keypad-cat-title">Cargar en Supermercado</span>
+              <button class="step-btn" id="close-keypad" style="width:auto; padding:4px 10px;">✕ Cerrar</button>
+            </div>
+            <div class="keypad-display">
+              <span style="font-size:12px; color:var(--text-secondary); font-weight:700;">Monto ARS</span>
+              <span class="keypad-num">$ 18.500</span>
+            </div>
+            <div class="keys-grid">
+              <button class="key-btn">7</button>
+              <button class="key-btn">8</button>
+              <button class="key-btn">9</button>
+              <button class="key-btn">⌫</button>
+              <button class="key-btn">4</button>
+              <button class="key-btn">5</button>
+              <button class="key-btn">6</button>
+              <button class="key-btn">000</button>
+              <button class="key-btn">1</button>
+              <button class="key-btn">2</button>
+              <button class="key-btn">3</button>
+              <button class="key-btn">0</button>
+              <button class="key-btn" style="grid-column: span 2">Nota / Chip</button>
+              <button class="key-btn primary" id="save-keypad">Guardar ✓</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- 6. Bottom Navigation -->
+        <nav class="bottom-nav">
+          <button class="nav-tab active">
+            <span>◔</span>
+            <span>Registro</span>
+          </button>
+          <button class="nav-tab">
+            <span>⏰</span>
+            <span>Radar (2)</span>
+          </button>
+          <button class="nav-tab">
+            <span>🤝</span>
+            <span>Compromisos</span>
+          </button>
+        </nav>
+      </div>
+    </main>
+  </div>
+
+  <script>
+    const body = document.body;
+    const root = document.documentElement;
+    const themeBtns = document.querySelectorAll('[data-set-theme]');
+    const accentBtns = document.querySelectorAll('[data-accent]');
+    const radiusBtns = document.querySelectorAll('[data-radius]');
+    const colsBtns = document.querySelectorAll('[data-cols]');
+    const catGrid = document.getElementById('cat-grid');
+    const tokenReadout = document.getElementById('token-readout');
+    const activeThemeTag = document.getElementById('active-theme-tag');
+
+    function updateReadout() {
+      const theme = body.getAttribute('data-theme');
+      const styles = getComputedStyle(body);
+      const bg = styles.getPropertyValue('--bg-canvas').trim();
+      const acc = styles.getPropertyValue('--accent').trim();
+      const rad = styles.getPropertyValue('--radius-card').trim();
+      tokenReadout.innerHTML =
+        `theme: "${theme}"<br/>` +
+        `--bg-canvas: ${bg}<br/>` +
+        `--accent: ${acc}<br/>` +
+        `--radius-card: ${rad}`;
+    }
+
+    themeBtns.forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const t = btn.getAttribute('data-set-theme');
+        body.setAttribute('data-theme', t);
+        root.style.removeProperty('--accent');
+        root.style.removeProperty('--accent-text');
+        root.style.removeProperty('--accent-soft');
+        themeBtns.forEach((b) => b.classList.remove('active'));
+        btn.classList.add('active');
+        activeThemeTag.textContent = t.toUpperCase();
+        updateReadout();
+      });
+    });
+
+    accentBtns.forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const color = btn.getAttribute('data-accent');
+        root.style.setProperty('--accent', color);
+        root.style.setProperty('--accent-text', color);
+        root.style.setProperty('--accent-soft', color + '26');
+        accentBtns.forEach((b) => b.classList.remove('active'));
+        btn.classList.add('active');
+        updateReadout();
+      });
+    });
+
+    radiusBtns.forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const mode = btn.getAttribute('data-radius');
+        if (mode === 'sharp') {
+          root.style.setProperty('--radius-card', '8px');
+          root.style.setProperty('--radius-tile', '6px');
+          root.style.setProperty('--radius-pill', '6px');
+        } else if (mode === 'soft') {
+          root.style.setProperty('--radius-card', '20px');
+          root.style.setProperty('--radius-tile', '16px');
+          root.style.setProperty('--radius-pill', '12px');
+        } else {
+          root.style.setProperty('--radius-card', '28px');
+          root.style.setProperty('--radius-tile', '22px');
+          root.style.setProperty('--radius-pill', '999px');
+        }
+        radiusBtns.forEach((b) => b.classList.remove('active'));
+        btn.classList.add('active');
+        updateReadout();
+      });
+    });
+
+    colsBtns.forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const cols = btn.getAttribute('data-cols');
+        catGrid.classList.toggle('cols-3', cols === '3');
+        colsBtns.forEach((b) => b.classList.remove('active'));
+        btn.classList.add('active');
+      });
+    });
+
+    // Legend inspect interaction
+    const centerLabel = document.getElementById('dial-center-label');
+    const centerAmount = document.getElementById('dial-center-amount');
+    document.querySelectorAll('[data-inspect]').forEach((pill) => {
+      pill.addEventListener('click', () => {
+        const [name, rest] = pill.getAttribute('data-inspect').split(' · ');
+        centerLabel.textContent = name;
+        centerAmount.textContent = rest;
+      });
+    });
+
+    // Keypad sheet preview
+    const keypadSheet = document.getElementById('keypad-sheet');
+    const keypadTitle = document.getElementById('keypad-cat-title');
+    document.querySelectorAll('[data-open-keypad]').forEach((tile) => {
+      tile.addEventListener('click', () => {
+        keypadTitle.textContent = 'Cargar en ' + tile.getAttribute('data-open-keypad');
+        keypadSheet.classList.add('open');
+      });
+    });
+    document.getElementById('close-keypad').addEventListener('click', () => {
+      keypadSheet.classList.remove('open');
+    });
+    document.getElementById('save-keypad').addEventListener('click', () => {
+      keypadSheet.classList.remove('open');
+    });
+  </script>
+</body>
+</html>

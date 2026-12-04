@@ -1,0 +1,18 @@
+{
+  "version": 1,
+  "kind": "html",
+  "title": "08-serene-original-adhd.html",
+  "entry": "08-serene-original-adhd.html",
+  "renderer": "html",
+  "status": "complete",
+  "exports": [
+    "html",
+    "pdf",
+    "zip"
+  ],
+  "createdAt": "2026-10-23T18:13:00.000Z",
+  "updatedAt": "2026-10-23T18:13:00.000Z",
+  "metadata": {
+    "inferred": true
+  }
+}

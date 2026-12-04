@@ -1,0 +1,19 @@
+{
+  "version": 1,
+  "kind": "markdown-document",
+  "title": "DS-01-Zurich-Grid-Ledger.md",
+  "entry": "DS-01-Zurich-Grid-Ledger.md",
+  "renderer": "markdown",
+  "status": "complete",
+  "exports": [
+    "md",
+    "html",
+    "pdf",
+    "zip"
+  ],
+  "createdAt": "2026-10-23T04:28:37.671Z",
+  "updatedAt": "2026-10-23T04:28:37.673Z",
+  "metadata": {
+    "inferred": true
+  }
+}

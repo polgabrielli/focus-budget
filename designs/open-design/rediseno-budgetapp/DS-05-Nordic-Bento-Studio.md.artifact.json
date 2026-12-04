@@ -1,0 +1,19 @@
+{
+  "version": 1,
+  "kind": "markdown-document",
+  "title": "DS-05-Nordic-Bento-Studio.md",
+  "entry": "DS-05-Nordic-Bento-Studio.md",
+  "renderer": "markdown",
+  "status": "complete",
+  "exports": [
+    "md",
+    "html",
+    "pdf",
+    "zip"
+  ],
+  "createdAt": "2026-10-23T04:28:38.964Z",
+  "updatedAt": "2026-10-23T04:28:38.965Z",
+  "metadata": {
+    "inferred": true
+  }
+}

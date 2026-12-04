@@ -1,0 +1,18 @@
+{
+  "version": 1,
+  "kind": "html",
+  "title": "06-celestial-horizon.html",
+  "entry": "06-celestial-horizon.html",
+  "renderer": "html",
+  "status": "complete",
+  "exports": [
+    "html",
+    "pdf",
+    "zip"
+  ],
+  "createdAt": "2026-10-23T17:17:06.954Z",
+  "updatedAt": "2026-10-23T17:17:06.957Z",
+  "metadata": {
+    "inferred": true
+  }
+}

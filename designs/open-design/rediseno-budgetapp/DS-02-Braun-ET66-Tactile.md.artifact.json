@@ -1,0 +1,19 @@
+{
+  "version": 1,
+  "kind": "markdown-document",
+  "title": "DS-02-Braun-ET66-Tactile.md",
+  "entry": "DS-02-Braun-ET66-Tactile.md",
+  "renderer": "markdown",
+  "status": "complete",
+  "exports": [
+    "md",
+    "html",
+    "pdf",
+    "zip"
+  ],
+  "createdAt": "2026-10-23T04:28:37.997Z",
+  "updatedAt": "2026-10-23T04:28:37.998Z",
+  "metadata": {
+    "inferred": true
+  }
+}

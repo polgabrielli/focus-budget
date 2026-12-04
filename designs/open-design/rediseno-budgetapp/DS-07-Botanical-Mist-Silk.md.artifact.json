@@ -1,0 +1,19 @@
+{
+  "version": 1,
+  "kind": "markdown-document",
+  "title": "DS-07-Botanical-Mist-Silk.md",
+  "entry": "DS-07-Botanical-Mist-Silk.md",
+  "renderer": "markdown",
+  "status": "complete",
+  "exports": [
+    "md",
+    "html",
+    "pdf",
+    "zip"
+  ],
+  "createdAt": "2026-10-23T17:17:08.150Z",
+  "updatedAt": "2026-10-23T17:17:08.151Z",
+  "metadata": {
+    "inferred": true
+  }
+}

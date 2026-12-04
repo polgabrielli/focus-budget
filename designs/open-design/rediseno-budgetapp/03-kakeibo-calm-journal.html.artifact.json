@@ -1,0 +1,18 @@
+{
+  "version": 1,
+  "kind": "html",
+  "title": "03-kakeibo-calm-journal.html",
+  "entry": "03-kakeibo-calm-journal.html",
+  "renderer": "html",
+  "status": "complete",
+  "exports": [
+    "html",
+    "pdf",
+    "zip"
+  ],
+  "createdAt": "2026-10-23T04:28:36.241Z",
+  "updatedAt": "2026-10-23T04:28:36.243Z",
+  "metadata": {
+    "inferred": true
+  }
+}

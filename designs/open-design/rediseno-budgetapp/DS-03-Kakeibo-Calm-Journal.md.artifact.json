@@ -1,0 +1,19 @@
+{
+  "version": 1,
+  "kind": "markdown-document",
+  "title": "DS-03-Kakeibo-Calm-Journal.md",
+  "entry": "DS-03-Kakeibo-Calm-Journal.md",
+  "renderer": "markdown",
+  "status": "complete",
+  "exports": [
+    "md",
+    "html",
+    "pdf",
+    "zip"
+  ],
+  "createdAt": "2026-10-23T04:28:38.326Z",
+  "updatedAt": "2026-10-23T04:28:38.328Z",
+  "metadata": {
+    "inferred": true
+  }
+}
