@@ -491,7 +491,11 @@ export const KeypadBottomSheet: React.FC = () => {
                   : currentCategory?.name || 'Nuevo movimiento'}
               </span>
               <span className="text-xs text-slate-400 truncate">
-                {selectedSubTag ? `Chip: ${selectedSubTag}` : entryDate}
+                {keypadDraft.reminderToPay?.isVariableAmount
+                  ? 'Ingresá el monto real de este vencimiento'
+                  : selectedSubTag
+                  ? `Chip: ${selectedSubTag}`
+                  : entryDate}
               </span>
             </div>
           </div>

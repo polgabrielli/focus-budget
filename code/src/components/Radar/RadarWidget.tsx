@@ -15,6 +15,11 @@ export const RadarWidget: React.FC = () => {
   }
 
   const handleQuickPay = async (reminder: Reminder) => {
+    if (reminder.isVariableAmount || reminder.amount <= 0) {
+      openKeypad({ reminderToPay: reminder });
+      return;
+    }
+
     setPayingId(reminder.id);
     try {
       await payReminder(reminder.id);
@@ -65,6 +70,7 @@ export const RadarWidget: React.FC = () => {
           const cat = categories.find((c) => c.id === reminder.categoryId);
           const urgency = calculateDueUrgency(reminder.dueDate);
           const symbol = reminder.currency === 'ARS' ? '$' : 'US$';
+          const isVariable = Boolean(reminder.isVariableAmount || reminder.amount <= 0);
 
           return (
             <div
@@ -87,7 +93,7 @@ export const RadarWidget: React.FC = () => {
                       {reminder.title}
                     </span>
                     <span className="text-xs text-slate-400 truncate">
-                      {cat?.name || 'Servicio'}
+                      {isVariable ? 'Monto variable' : cat?.name || 'Servicio'}
                     </span>
                   </div>
                 </div>
@@ -103,29 +109,45 @@ export const RadarWidget: React.FC = () => {
               {/* Amount and Actions */}
               <div className="flex items-center justify-between mt-3 pt-2.5 border-t border-surfaceBorder/70">
                 <div className="flex items-baseline gap-1 font-mono tabular-nums">
-                  <span className="text-xs font-semibold text-slate-400">{symbol}</span>
-                  <span className="text-base font-extrabold text-white">
-                    {reminder.amount.toLocaleString('es-AR')}
-                  </span>
+                  {isVariable && reminder.amount <= 0 ? (
+                    <span className="text-xs font-bold font-sans text-amber-300">
+                      A confirmar
+                    </span>
+                  ) : (
+                    <>
+                      <span className="text-xs font-semibold text-slate-400">
+                        {isVariable ? `~ ${symbol}` : symbol}
+                      </span>
+                      <span className="text-base font-extrabold text-white">
+                        {reminder.amount.toLocaleString('es-AR')}
+                      </span>
+                    </>
+                  )}
                 </div>
 
                 <div className="flex items-center gap-1.5">
-                  <button
-                    type="button"
-                    onClick={() => openKeypad({ reminderToPay: reminder })}
-                    className="p-2 min-w-[36px] min-h-[36px] flex items-center justify-center rounded-xl bg-surfaceHighlight text-slate-300 hover:text-white border border-surfaceBorder active-press"
-                    title="Editar monto antes de pagar"
-                    aria-label={`Editar monto de ${reminder.title}`}
-                  >
-                    <Pencil className="w-3.5 h-3.5" />
-                  </button>
+                  {!isVariable && (
+                    <button
+                      type="button"
+                      onClick={() => openKeypad({ reminderToPay: reminder })}
+                      className="p-2 min-w-[36px] min-h-[36px] flex items-center justify-center rounded-xl bg-surfaceHighlight text-slate-300 hover:text-white border border-surfaceBorder active-press"
+                      title="Editar monto antes de pagar"
+                      aria-label={`Editar monto de ${reminder.title}`}
+                    >
+                      <Pencil className="w-3.5 h-3.5" />
+                    </button>
+                  )}
 
                   <button
                     type="button"
                     onClick={() => handleQuickPay(reminder)}
                     disabled={payingId === reminder.id}
                     className="flex items-center gap-1 px-3 py-1.5 min-h-[36px] bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-semibold rounded-xl transition-colors active-press"
-                    title="Pagar y asentar en gastos inmediatamente"
+                    title={
+                      isVariable
+                        ? 'Ingresar monto exacto de este mes y registrar pago'
+                        : 'Pagar y asentar en gastos inmediatamente'
+                    }
                   >
                     <Check className="w-3.5 h-3.5 stroke-[2.5]" />
                     <span>Pagar</span>

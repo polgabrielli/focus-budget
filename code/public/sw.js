@@ -1,4 +1,4 @@
-const CACHE_NAME = 'focus-budget-v3';
+const CACHE_NAME = 'focus-budget-v4';
 const ASSETS_TO_CACHE = [
   './',
   './index.html',
@@ -71,6 +71,29 @@ self.addEventListener('fetch', (event) => {
         }
         return networkResponse;
       });
+    })
+  );
+});
+
+self.addEventListener('notificationclick', (event) => {
+  event.notification.close();
+  const targetUrl = (event.notification.data && event.notification.data.url) || './#radar';
+
+  event.waitUntil(
+    self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then((clientList) => {
+      for (const client of clientList) {
+        if ('focus' in client) {
+          client.focus();
+          client.postMessage({
+            type: 'NAVIGATE_VIEW',
+            view: targetUrl.includes('#compromisos') ? 'commitments' : 'reminders',
+          });
+          return;
+        }
+      }
+      if (self.clients.openWindow) {
+        return self.clients.openWindow(targetUrl);
+      }
     })
   );
 });

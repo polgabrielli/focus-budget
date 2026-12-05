@@ -31,6 +31,24 @@ export const PayCommitmentModal: React.FC<PayCommitmentModalProps> = ({
   const parsedAmount = parseFloat(amountStr.replace(',', '.')) || 0;
   const nextRemaining = Math.max(0, remaining - parsedAmount);
 
+  const quickAmounts = [
+    ...(commitment.installmentsTotal
+      ? [
+          {
+            label: '1 cuota',
+            value: Math.min(
+              remaining,
+              Math.round(commitment.totalAmount / commitment.installmentsTotal)
+            ),
+          },
+        ]
+      : [
+          { label: '25%', value: Math.max(1, Math.round(remaining * 0.25)) },
+          { label: '50%', value: Math.max(1, Math.round(remaining * 0.5)) },
+        ]),
+    { label: 'Saldar todo', value: remaining },
+  ];
+
   useEffect(() => {
     const onEsc = (e: KeyboardEvent) => {
       if (e.key === 'Escape') onClose();
@@ -93,7 +111,11 @@ export const PayCommitmentModal: React.FC<PayCommitmentModalProps> = ({
             </div>
             <div>
               <h2 className="text-sm font-bold text-white">
-                {isDebt ? 'Pagar Cuota / Saldo' : 'Registrar Cobro'}
+                {isDebt
+                  ? commitment.installmentsTotal
+                    ? 'Pagar Cuota / Saldo'
+                    : `Anotar pago a ${commitment.counterpart}`
+                  : 'Registrar Cobro'}
               </h2>
               <p className="text-xs text-slate-400">
                 {commitment.title} • {commitment.counterpart}
@@ -122,12 +144,19 @@ export const PayCommitmentModal: React.FC<PayCommitmentModalProps> = ({
             </span>
           </div>
 
-          {commitment.installmentsTotal && (
+          {commitment.installmentsTotal ? (
             <div className="text-right">
               <span className="text-slate-400 block text-xs">Cuotas</span>
               <span className="font-semibold text-indigo-300">
                 {Math.min(commitment.installmentsTotal, (commitment.installmentsPaid || 0) + 1)} de{' '}
                 {commitment.installmentsTotal}
+              </span>
+            </div>
+          ) : (
+            <div className="text-right">
+              <span className="text-slate-400 block text-xs">Ya abonado</span>
+              <span className="font-semibold text-emerald-400 font-mono">
+                {symbol} {commitment.paidAmount.toLocaleString('es-AR')}
               </span>
             </div>
           )}
@@ -157,6 +186,25 @@ export const PayCommitmentModal: React.FC<PayCommitmentModalProps> = ({
                 required
               />
             </div>
+
+            {/* 1-tap partial/full payment shortcuts */}
+            <div className="flex flex-wrap items-center gap-1.5 pt-0.5">
+              {quickAmounts.map((opt) => (
+                <button
+                  key={opt.label}
+                  type="button"
+                  onClick={() => setAmountStr(String(opt.value))}
+                  className={`px-2.5 py-1 min-h-[28px] rounded-lg text-[11px] font-semibold border transition-colors active-press tabular-nums ${
+                    parsedAmount === opt.value
+                      ? 'bg-indigo-600/30 text-indigo-200 border-indigo-500/50'
+                      : 'bg-surfaceElevated text-slate-300 border-surfaceBorder hover:text-white'
+                  }`}
+                >
+                  {opt.label} ({symbol} {opt.value.toLocaleString('es-AR')})
+                </button>
+              ))}
+            </div>
+
             {parsedAmount > 0 && (
               <div className="flex flex-col gap-0.5 px-1 text-xs text-slate-400 tabular-nums">
                 <span>
@@ -199,7 +247,7 @@ export const PayCommitmentModal: React.FC<PayCommitmentModalProps> = ({
               value={note}
               onChange={(e) => setNote(e.target.value)}
               placeholder={
-                isDebt ? 'Ej: Transferencia Banco Galicia...' : 'Ej: Efectivo recibido...'
+                isDebt ? 'Ej: Transferencia Mercado Pago, Efectivo...' : 'Ej: Efectivo recibido...'
               }
               className="w-full bg-background border border-surfaceBorder rounded-xl px-3.5 py-2.5 min-h-[42px] text-xs text-white placeholder-slate-500 focus:outline-none focus:border-indigo-500"
             />

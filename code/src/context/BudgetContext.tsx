@@ -9,8 +9,17 @@ import {
   type Commitment,
   type CommitmentType,
   type Reminder,
+  type RecurrenceInterval,
+  type NotificationSettings,
 } from '../types';
 import { fetchExchangeRate, convertAmount } from '../services/currencyService';
+import {
+  type DueAlert,
+  buildUpcomingAlerts,
+  dispatchDueNotifications,
+  loadNotificationSettings,
+  saveNotificationSettings,
+} from '../services/notificationService';
 
 export type AppView = 'dial' | 'commitments' | 'reminders';
 
@@ -62,6 +71,11 @@ interface BudgetContextType {
   commitmentsSummary: CommitmentsSummary;
   reminders: Reminder[];
   activeReminders: Reminder[];
+  notificationSettings: NotificationSettings;
+  updateNotificationSettings: (updates: Partial<NotificationSettings>) => void;
+  upcomingAlerts: DueAlert[];
+  isAlertBannerDismissed: boolean;
+  dismissAlertBannerToday: () => void;
   lastAddedTransaction: Transaction | null;
   lastUndoAction: 'add' | 'delete';
   isUndoVisible: boolean;
@@ -119,6 +133,17 @@ interface BudgetContextType {
     dueDate?: string | null;
     notes?: string;
   }) => Promise<Commitment>;
+  updateCommitment: (
+    id: string,
+    updates: Partial<
+      Pick<
+        Commitment,
+        'title' | 'counterpart' | 'type' | 'totalAmount' | 'currency' | 'installmentsTotal' | 'dueDate' | 'notes'
+      >
+    >
+  ) => Promise<void>;
+  addAmountToCommitment: (id: string, extraAmount: number, note?: string) => Promise<void>;
+  getCommitmentPayments: (commitmentId: string) => Promise<Transaction[]>;
   payCommitment: (params: {
     commitmentId: string;
     amount: number;
@@ -130,12 +155,34 @@ interface BudgetContextType {
   addReminder: (params: {
     title: string;
     amount: number;
+    isVariableAmount?: boolean;
     currency: CurrencyCode;
     dueDate: string;
     categoryId: string;
     isRecurring: boolean;
+    recurrenceInterval?: RecurrenceInterval;
     recurrenceDay?: number | null;
+    notes?: string;
   }) => Promise<Reminder>;
+  updateReminder: (
+    id: string,
+    updates: Partial<
+      Pick<
+        Reminder,
+        | 'title'
+        | 'amount'
+        | 'isVariableAmount'
+        | 'currency'
+        | 'dueDate'
+        | 'categoryId'
+        | 'isRecurring'
+        | 'recurrenceInterval'
+        | 'recurrenceDay'
+        | 'notes'
+      >
+    >
+  ) => Promise<void>;
+  getReminderPayments: (reminderId: string) => Promise<Transaction[]>;
   payReminder: (reminderId: string, customAmount?: number, paymentDate?: string) => Promise<void>;
   deleteReminder: (id: string) => Promise<void>;
   restoreBackup: (payload: {
@@ -194,16 +241,35 @@ export function getYesterdayString(): string {
   return `${year}-${month}-${day}`;
 }
 
-function getNextMonthlyDueDate(currentDueDate: string, recurrenceDay?: number | null): string {
+function getNextRecurringDueDate(
+  currentDueDate: string,
+  interval: RecurrenceInterval = 'monthly',
+  recurrenceDay?: number | null
+): string {
   const [yearStr, monthStr, dayStr] = currentDueDate.split('-');
   let year = parseInt(yearStr, 10);
   let month = parseInt(monthStr, 10);
-  const day = recurrenceDay || parseInt(dayStr, 10);
+  const currentDay = parseInt(dayStr, 10);
 
-  month += 1;
-  if (month > 12) {
-    month = 1;
+  if (interval === 'weekly' || interval === 'biweekly') {
+    const d = new Date(year, month - 1, currentDay);
+    d.setDate(d.getDate() + (interval === 'weekly' ? 7 : 14));
+    const y = d.getFullYear();
+    const m = String(d.getMonth() + 1).padStart(2, '0');
+    const day = String(d.getDate()).padStart(2, '0');
+    return `${y}-${m}-${day}`;
+  }
+
+  const day = recurrenceDay || currentDay;
+
+  if (interval === 'yearly') {
     year += 1;
+  } else {
+    month += interval === 'bimonthly' ? 2 : 1;
+    while (month > 12) {
+      month -= 12;
+      year += 1;
+    }
   }
 
   const maxDays = new Date(year, month, 0).getDate();
@@ -213,6 +279,16 @@ function getNextMonthlyDueDate(currentDueDate: string, recurrenceDay?: number | 
   const formattedDay = String(clampedDay).padStart(2, '0');
   return `${year}-${formattedMonth}-${formattedDay}`;
 }
+
+const VALID_RECURRENCE_INTERVALS: RecurrenceInterval[] = [
+  'weekly',
+  'biweekly',
+  'monthly',
+  'bimonthly',
+  'yearly',
+];
+
+const BANNER_DISMISSED_KEY = 'focus_budget_alert_banner_dismissed_day';
 
 export const BudgetProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const [activeView, setActiveView] = useState<AppView>('dial');
@@ -226,6 +302,42 @@ export const BudgetProvider: React.FC<{ children: React.ReactNode }> = ({ childr
   const [allTransactionsForMonth, setAllTransactionsForMonth] = useState<Transaction[]>([]);
   const [commitments, setCommitments] = useState<Commitment[]>([]);
   const [reminders, setReminders] = useState<Reminder[]>([]);
+  const [notificationSettings, setNotificationSettings] = useState<NotificationSettings>(() =>
+    loadNotificationSettings()
+  );
+  const [dismissedBannerDay, setDismissedBannerDay] = useState<string | null>(() => {
+    if (typeof window === 'undefined' || !window.localStorage) return null;
+    try {
+      return window.localStorage.getItem(BANNER_DISMISSED_KEY);
+    } catch {
+      return null;
+    }
+  });
+
+  const updateNotificationSettings = useCallback((updates: Partial<NotificationSettings>) => {
+    setNotificationSettings((prev) => {
+      const next: NotificationSettings = {
+        ...prev,
+        ...updates,
+      };
+      saveNotificationSettings(next);
+      return next;
+    });
+  }, []);
+
+  const dismissAlertBannerToday = useCallback(() => {
+    const today = getTodayString();
+    setDismissedBannerDay(today);
+    if (typeof window !== 'undefined' && window.localStorage) {
+      try {
+        window.localStorage.setItem(BANNER_DISMISSED_KEY, today);
+      } catch {
+        // Ignore storage errors
+      }
+    }
+  }, []);
+
+  const isAlertBannerDismissed = dismissedBannerDay === getTodayString();
 
   // Global Keypad Sheet Draft (Category -> keypad flow)
   const [keypadDraft, setKeypadDraft] = useState<KeypadDraft>({
@@ -363,8 +475,31 @@ export const BudgetProvider: React.FC<{ children: React.ReactNode }> = ({ childr
     }
   }, [reloadCategoriesFromDb]);
 
-  // Keep "Today" fresh when returning from background on iOS PWA
+  // Keep "Today" fresh & handle deep links from OS notifications (#radar / #compromisos)
   useEffect(() => {
+    const applyHashRoute = () => {
+      if (typeof window === 'undefined') return;
+      const hash = window.location.hash.toLowerCase();
+      if (hash === '#radar') {
+        setActiveView('reminders');
+      } else if (hash === '#compromisos') {
+        setActiveView('commitments');
+      }
+    };
+
+    applyHashRoute();
+    window.addEventListener('hashchange', applyHashRoute);
+
+    const handleSwMessage = (event: MessageEvent) => {
+      const data = event.data as { type?: string; view?: AppView } | undefined;
+      if (data?.type === 'NAVIGATE_VIEW' && data.view) {
+        setActiveView(data.view);
+      }
+    };
+    if (typeof navigator !== 'undefined' && 'serviceWorker' in navigator) {
+      navigator.serviceWorker.addEventListener('message', handleSwMessage);
+    }
+
     const handleVisibilityChange = () => {
       if (document.visibilityState === 'visible' && datePreset === 'today') {
         const currentToday = getTodayString();
@@ -372,7 +507,13 @@ export const BudgetProvider: React.FC<{ children: React.ReactNode }> = ({ childr
       }
     };
     document.addEventListener('visibilitychange', handleVisibilityChange);
-    return () => document.removeEventListener('visibilitychange', handleVisibilityChange);
+    return () => {
+      window.removeEventListener('hashchange', applyHashRoute);
+      document.removeEventListener('visibilitychange', handleVisibilityChange);
+      if (typeof navigator !== 'undefined' && 'serviceWorker' in navigator) {
+        navigator.serviceWorker.removeEventListener('message', handleSwMessage);
+      }
+    };
   }, [datePreset]);
 
   // Fetch transactions, commitments, and reminders using indexed queries where possible
@@ -797,6 +938,80 @@ export const BudgetProvider: React.FC<{ children: React.ReactNode }> = ({ childr
     );
   };
 
+  // Update Commitment (edit person, title, amount, installments, due date, notes)
+  const updateCommitment = async (
+    id: string,
+    updates: Partial<
+      Pick<
+        Commitment,
+        'title' | 'counterpart' | 'type' | 'totalAmount' | 'currency' | 'installmentsTotal' | 'dueDate' | 'notes'
+      >
+    >
+  ) => {
+    const existing = await db.commitments.get(id);
+    if (!existing) return;
+
+    const nextTotal =
+      updates.totalAmount !== undefined ? updates.totalAmount : existing.totalAmount;
+    const nextPaid = Math.min(nextTotal, existing.paidAmount);
+    const nextIsCompleted = nextTotal > 0 && nextPaid >= nextTotal;
+
+    const nextInstallmentsTotal =
+      updates.installmentsTotal !== undefined
+        ? updates.installmentsTotal
+        : existing.installmentsTotal;
+
+    await db.commitments.update(id, {
+      ...updates,
+      title: updates.title !== undefined ? updates.title.trim() : existing.title,
+      counterpart:
+        updates.counterpart !== undefined ? updates.counterpart.trim() : existing.counterpart,
+      totalAmount: nextTotal,
+      paidAmount: nextPaid,
+      installmentsTotal: nextInstallmentsTotal,
+      installmentsPaid: nextInstallmentsTotal
+        ? Math.min(nextInstallmentsTotal, existing.installmentsPaid || 0)
+        : undefined,
+      isCompleted: nextIsCompleted,
+      updatedAt: new Date().toISOString(),
+    });
+    await refreshData();
+  };
+
+  // Add extra amount to an existing commitment (e.g., someone lends you more money later)
+  const addAmountToCommitment = async (id: string, extraAmount: number, note?: string) => {
+    if (!Number.isFinite(extraAmount) || extraAmount <= 0) return;
+    const existing = await db.commitments.get(id);
+    if (!existing) return;
+
+    const nextTotal = existing.totalAmount + extraAmount;
+    const noteSuffix = note?.trim() ? ` | +${extraAmount.toLocaleString('es-AR')}: ${note.trim()}` : '';
+    const nextNotes = `${existing.notes || ''}${noteSuffix}`.trim().slice(0, 300);
+
+    await db.commitments.update(id, {
+      totalAmount: nextTotal,
+      isCompleted: existing.paidAmount >= nextTotal,
+      notes: nextNotes,
+      updatedAt: new Date().toISOString(),
+    });
+    await refreshData();
+  };
+
+  // Retrieve full payment history for a commitment across all months
+  const getCommitmentPayments = useCallback(async (commitmentId: string): Promise<Transaction[]> => {
+    const list = await db.transactions
+      .where('commitmentId')
+      .equals(commitmentId)
+      .filter((t) => !t.deletedAt)
+      .toArray();
+
+    return list.sort((a, b) => {
+      const dateCmp = b.date.localeCompare(a.date);
+      if (dateCmp !== 0) return dateCmp;
+      return b.createdAt.localeCompare(a.createdAt);
+    });
+  }, []);
+
   // Delete Commitment (Soft-delete)
   const deleteCommitment = async (id: string) => {
     const nowIso = new Date().toISOString();
@@ -811,24 +1026,35 @@ export const BudgetProvider: React.FC<{ children: React.ReactNode }> = ({ childr
   const addReminder = async (params: {
     title: string;
     amount: number;
+    isVariableAmount?: boolean;
     currency: CurrencyCode;
     dueDate: string;
     categoryId: string;
     isRecurring: boolean;
+    recurrenceInterval?: RecurrenceInterval;
     recurrenceDay?: number | null;
+    notes?: string;
   }): Promise<Reminder> => {
     const nowIso = new Date().toISOString();
+    const isVariable = Boolean(params.isVariableAmount || params.amount <= 0);
+    const interval: RecurrenceInterval | undefined = params.isRecurring
+      ? params.recurrenceInterval || 'monthly'
+      : undefined;
+
     const newReminder: Reminder = {
       id: generateUUID(),
       title: params.title.trim(),
-      amount: params.amount,
+      amount: Math.max(0, params.amount),
+      isVariableAmount: isVariable,
       currency: params.currency,
       dueDate: params.dueDate,
       categoryId: params.categoryId,
       isRecurring: params.isRecurring,
+      recurrenceInterval: interval,
       recurrenceDay: params.isRecurring
         ? params.recurrenceDay || parseInt(params.dueDate.split('-')[2], 10)
         : null,
+      notes: params.notes?.trim() || '',
       status: 'pending',
       paidDate: null,
       createdAt: nowIso,
@@ -840,6 +1066,71 @@ export const BudgetProvider: React.FC<{ children: React.ReactNode }> = ({ childr
     await refreshData();
     return newReminder;
   };
+
+  // Update Reminder (edit title, due date, variable flag, amount, recurrence, notes)
+  const updateReminder = async (
+    id: string,
+    updates: Partial<
+      Pick<
+        Reminder,
+        | 'title'
+        | 'amount'
+        | 'isVariableAmount'
+        | 'currency'
+        | 'dueDate'
+        | 'categoryId'
+        | 'isRecurring'
+        | 'recurrenceInterval'
+        | 'recurrenceDay'
+        | 'notes'
+      >
+    >
+  ) => {
+    const existing = await db.reminders.get(id);
+    if (!existing) return;
+
+    const nextIsRecurring =
+      updates.isRecurring !== undefined ? updates.isRecurring : existing.isRecurring;
+    const nextDueDate = updates.dueDate !== undefined ? updates.dueDate : existing.dueDate;
+    const nextAmount =
+      updates.amount !== undefined ? Math.max(0, updates.amount) : existing.amount;
+    const nextIsVariable =
+      updates.isVariableAmount !== undefined
+        ? updates.isVariableAmount
+        : existing.isVariableAmount;
+
+    await db.reminders.update(id, {
+      ...updates,
+      title: updates.title !== undefined ? updates.title.trim() : existing.title,
+      amount: nextAmount,
+      isVariableAmount: Boolean(nextIsVariable),
+      isRecurring: nextIsRecurring,
+      recurrenceInterval: nextIsRecurring
+        ? updates.recurrenceInterval || existing.recurrenceInterval || 'monthly'
+        : undefined,
+      recurrenceDay: nextIsRecurring
+        ? updates.recurrenceDay || parseInt(nextDueDate.split('-')[2], 10)
+        : null,
+      notes: updates.notes !== undefined ? updates.notes.trim() : existing.notes,
+      updatedAt: new Date().toISOString(),
+    });
+    await refreshData();
+  };
+
+  // Retrieve full payment history for a recurring reminder across all months
+  const getReminderPayments = useCallback(async (reminderId: string): Promise<Transaction[]> => {
+    const list = await db.transactions
+      .where('reminderId')
+      .equals(reminderId)
+      .filter((t) => !t.deletedAt)
+      .toArray();
+
+    return list.sort((a, b) => {
+      const dateCmp = b.date.localeCompare(a.date);
+      if (dateCmp !== 0) return dateCmp;
+      return b.createdAt.localeCompare(a.createdAt);
+    });
+  }, []);
 
   // Pay Reminder (1-Touch Service Payment + reversible via Undo)
   const payReminder = async (
@@ -855,7 +1146,11 @@ export const BudgetProvider: React.FC<{ children: React.ReactNode }> = ({ childr
     const amountToPay = customAmount !== undefined ? customAmount : reminder.amount;
 
     if (reminder.isRecurring) {
-      const nextDueDate = getNextMonthlyDueDate(reminder.dueDate, reminder.recurrenceDay);
+      const nextDueDate = getNextRecurringDueDate(
+        reminder.dueDate,
+        reminder.recurrenceInterval || 'monthly',
+        reminder.recurrenceDay
+      );
       await db.reminders.update(reminderId, {
         dueDate: nextDueDate,
         amount: amountToPay,
@@ -1080,6 +1375,7 @@ export const BudgetProvider: React.FC<{ children: React.ReactNode }> = ({ childr
           id: r.id.trim().slice(0, 64),
           title: r.title.trim().slice(0, 100),
           amount: r.amount,
+          isVariableAmount: Boolean(r.isVariableAmount || r.amount === 0),
           currency: r.currency === 'USD' ? 'USD' : 'ARS',
           dueDate: r.dueDate,
           categoryId:
@@ -1087,6 +1383,13 @@ export const BudgetProvider: React.FC<{ children: React.ReactNode }> = ({ childr
               ? r.categoryId.trim().slice(0, 64)
               : 'cat-hogar',
           isRecurring: Boolean(r.isRecurring),
+          recurrenceInterval:
+            typeof r.recurrenceInterval === 'string' &&
+            VALID_RECURRENCE_INTERVALS.includes(r.recurrenceInterval as RecurrenceInterval)
+              ? (r.recurrenceInterval as RecurrenceInterval)
+              : r.isRecurring
+              ? 'monthly'
+              : undefined,
           recurrenceDay:
             typeof r.recurrenceDay === 'number' &&
             Number.isFinite(r.recurrenceDay) &&
@@ -1094,6 +1397,7 @@ export const BudgetProvider: React.FC<{ children: React.ReactNode }> = ({ childr
             r.recurrenceDay <= 31
               ? Math.floor(r.recurrenceDay)
               : null,
+          notes: typeof r.notes === 'string' ? r.notes.slice(0, 300) : '',
           status: r.status === 'paid' ? 'paid' : 'pending',
           paidDate: typeof r.paidDate === 'string' ? r.paidDate : null,
           createdAt: typeof r.createdAt === 'string' ? r.createdAt : nowIso,
@@ -1115,6 +1419,24 @@ export const BudgetProvider: React.FC<{ children: React.ReactNode }> = ({ childr
       .filter((r) => r.status === 'pending' && !r.deletedAt)
       .sort((a, b) => a.dueDate.localeCompare(b.dueDate));
   }, [reminders]);
+
+  // Proactive upcoming alerts across reminders and optional debt due dates
+  const upcomingAlerts = useMemo(() => {
+    return buildUpcomingAlerts(reminders, commitments, notificationSettings);
+  }, [reminders, commitments, notificationSettings]);
+
+  // Dispatch deduplicated native notifications & update PWA app badge when alerts change or app returns to foreground
+  useEffect(() => {
+    void dispatchDueNotifications(upcomingAlerts, notificationSettings);
+
+    const onVisible = () => {
+      if (document.visibilityState === 'visible') {
+        void dispatchDueNotifications(upcomingAlerts, notificationSettings);
+      }
+    };
+    document.addEventListener('visibilitychange', onVisible);
+    return () => document.removeEventListener('visibilitychange', onVisible);
+  }, [upcomingAlerts, notificationSettings]);
 
   // Filter categories by current transaction type (expense vs income)
   const activeCategories = useMemo(() => {
@@ -1228,6 +1550,11 @@ export const BudgetProvider: React.FC<{ children: React.ReactNode }> = ({ childr
         commitmentsSummary,
         reminders,
         activeReminders,
+        notificationSettings,
+        updateNotificationSettings,
+        upcomingAlerts,
+        isAlertBannerDismissed,
+        dismissAlertBannerToday,
         lastAddedTransaction,
         lastUndoAction,
         isUndoVisible,
@@ -1249,9 +1576,14 @@ export const BudgetProvider: React.FC<{ children: React.ReactNode }> = ({ childr
         dismissUndo,
         deleteTransaction,
         addCommitment,
+        updateCommitment,
+        addAmountToCommitment,
+        getCommitmentPayments,
         payCommitment,
         deleteCommitment,
         addReminder,
+        updateReminder,
+        getReminderPayments,
         payReminder,
         deleteReminder,
         restoreBackup,

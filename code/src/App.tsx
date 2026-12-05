@@ -9,6 +9,7 @@ import { RecentTransactionsList } from './components/Transactions/RecentTransact
 import { CommitmentsView } from './components/Commitments/CommitmentsView';
 import { RemindersView } from './components/Radar/RemindersView';
 import { RadarWidget } from './components/Radar/RadarWidget';
+import { UrgentAlertBanner } from './components/Radar/UrgentAlertBanner';
 import { BottomNav } from './components/Navigation/BottomNav';
 import { UndoToast } from './components/Common/UndoToast';
 
@@ -23,6 +24,9 @@ const MainScreen: React.FC = () => {
       {/* View 1: Interactive Budget Dial, Category Tiles & Expandable Category History */}
       {activeView === 'dial' && (
         <main className="w-full flex flex-col items-center animate-fadeIn">
+          {/* Proactive Banner for urgent bills & debt due dates */}
+          <UrgentAlertBanner />
+
           {/* Radar Widget (Urgent bills alert strip) */}
           <RadarWidget />
 

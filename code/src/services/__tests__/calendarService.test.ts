@@ -2,9 +2,10 @@ import { describe, it, expect } from 'vitest';
 import { 
   calculateDueUrgency, 
   generateGoogleCalendarUrl, 
-  generateIcsContent 
+  generateIcsContent,
+  generateBatchIcsContent,
 } from '../calendarService';
-import { type Reminder } from '../../types';
+import { type Commitment, type Reminder } from '../../types';
 
 describe('calendarService', () => {
   describe('calculateDueUrgency', () => {
@@ -131,6 +132,60 @@ describe('calendarService', () => {
       const ics = generateIcsContent(maliciousReminder);
       expect(ics).not.toContain('\r\nATTENDEE:');
       expect(ics).toContain('SUMMARY:💳 Vencimiento: Luz ATTENDEE:mailto:attacker@evil.com ($ 10000)');
+    });
+
+    it('includes RRULE recurrence and variable-amount label in .ics output', () => {
+      const variableBill: Reminder = {
+        id: 'var-1',
+        title: 'Metrogas',
+        amount: 0,
+        isVariableAmount: true,
+        currency: 'ARS',
+        dueDate: '2026-12-15',
+        categoryId: 'cat-hogar',
+        isRecurring: true,
+        recurrenceInterval: 'bimonthly',
+        status: 'pending',
+        createdAt: new Date().toISOString(),
+        updatedAt: new Date().toISOString(),
+      };
+
+      const ics = generateIcsContent(variableBill);
+      expect(ics).toContain('SUMMARY:💳 Vencimiento: Metrogas (Monto variable)');
+      expect(ics).toContain('RRULE:FREQ=MONTHLY;INTERVAL=2');
+    });
+
+    it('generates a batch .ics calendar containing both reminders and debt due dates', () => {
+      const reminder: Reminder = {
+        id: 'r-batch',
+        title: 'Internet',
+        amount: 30000,
+        currency: 'ARS',
+        dueDate: '2026-12-10',
+        categoryId: 'cat-hogar',
+        isRecurring: true,
+        status: 'pending',
+        createdAt: new Date().toISOString(),
+        updatedAt: new Date().toISOString(),
+      };
+      const debt: Commitment = {
+        id: 'c-batch',
+        title: 'Arreglo auto',
+        counterpart: 'Papá',
+        type: 'debt',
+        totalAmount: 100000,
+        paidAmount: 25000,
+        currency: 'ARS',
+        dueDate: '2026-12-20',
+        isCompleted: false,
+        createdAt: new Date().toISOString(),
+        updatedAt: new Date().toISOString(),
+      };
+
+      const batchIcs = generateBatchIcsContent([reminder], [debt]);
+      expect(batchIcs).toContain('UID:focusbudget-reminder-r-batch@focusbudget.app');
+      expect(batchIcs).toContain('UID:focusbudget-commitment-c-batch@focusbudget.app');
+      expect(batchIcs).toContain('Deuda: Papá - Arreglo auto ($ 75000)');
     });
   });
 });

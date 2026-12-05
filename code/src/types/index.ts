@@ -51,21 +51,31 @@ export interface Commitment {
 }
 
 export type ReminderStatus = 'pending' | 'paid';
+export type RecurrenceInterval = 'weekly' | 'biweekly' | 'monthly' | 'bimonthly' | 'yearly';
 
 export interface Reminder {
   id: string; // UUID
   title: string;
-  amount: number;
+  amount: number; // 0 when isVariableAmount and amount is not yet known
+  isVariableAmount?: boolean; // True for utilities/services whose amount varies each cycle
   currency: CurrencyCode;
   dueDate: string; // YYYY-MM-DD
   categoryId: string;
   isRecurring: boolean;
+  recurrenceInterval?: RecurrenceInterval; // Defaults to 'monthly' when isRecurring is true
   recurrenceDay?: number | null; // e.g. day 10 of each month
+  notes?: string; // Optional reference (client number, payment link, alias)
   status: ReminderStatus;
   paidDate?: string | null;
   createdAt: string;
   updatedAt: string;
   deletedAt?: string | null;
+}
+
+export interface NotificationSettings {
+  enabled: boolean;
+  leadDays: number[]; // Days before dueDate to alert (e.g. [7, 3, 1, 0])
+  includeCommitments: boolean; // Also notify for debts with dueDate
 }
 
 export type UsdRateType = 'oficial' | 'mep' | 'blue';

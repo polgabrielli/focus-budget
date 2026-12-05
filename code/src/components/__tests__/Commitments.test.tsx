@@ -186,5 +186,115 @@ describe('Módulo de Préstamos y Deudas (Fase 2)', () => {
       expect(screen.getByText('Saldado')).toBeInTheDocument();
       expect(screen.queryByText(/Pagar Cuota/i)).not.toBeInTheDocument();
     });
+
+    it('shows expandable chronological payment history for a person debt and allows adding more debt', async () => {
+      const debtId = crypto.randomUUID();
+      const mockDebt: Commitment = {
+        id: debtId,
+        title: 'Préstamo mudanza',
+        counterpart: 'Sofía',
+        type: 'debt',
+        totalAmount: 50000,
+        paidAmount: 15000,
+        currency: 'ARS',
+        dueDate: null,
+        isCompleted: false,
+        createdAt: new Date().toISOString(),
+        updatedAt: new Date().toISOString(),
+      };
+
+      await db.commitments.add(mockDebt);
+      await db.transactions.add({
+        id: crypto.randomUUID(),
+        amount: 15000,
+        type: 'expense',
+        categoryId: 'cat-hogar',
+        subTag: 'Préstamo mudanza',
+        currency: 'ARS',
+        exchangeRate: 1400,
+        date: '2026-12-01',
+        note: 'Transferencia MP',
+        commitmentId: debtId,
+        createdAt: new Date().toISOString(),
+        updatedAt: new Date().toISOString(),
+        deletedAt: null,
+      });
+
+      render(
+        <BudgetProvider>
+          <CommitmentCard commitment={mockDebt} />
+        </BudgetProvider>
+      );
+
+      // Should show "Anotar pago" since no fixed installments
+      expect(screen.getByRole('button', { name: /Anotar pago/i })).toBeInTheDocument();
+
+      // Expand payment history
+      fireEvent.click(screen.getByRole('button', { name: /Historial de pagos/i }));
+
+      await waitFor(() => {
+        expect(screen.getByText(/01\/12\/2026/)).toBeInTheDocument();
+        expect(screen.getByText(/Transferencia MP/)).toBeInTheDocument();
+      });
+
+      // Open "+ Sumar" inline form and add $10.000
+      fireEvent.click(screen.getByRole('button', { name: /^Sumar$/i }));
+      fireEvent.change(screen.getByPlaceholderText(/Monto/i), {
+        target: { value: '10000' },
+      });
+      fireEvent.submit(screen.getByPlaceholderText(/Monto/i).closest('form')!);
+
+      await waitFor(async () => {
+        const updated = await db.commitments.get(debtId);
+        expect(updated?.totalAmount).toBe(60000);
+      });
+    });
+
+    it('filters active debts by person when multiple people are present', async () => {
+      await db.commitments.bulkAdd([
+        {
+          id: crypto.randomUUID(),
+          title: 'Préstamo 1',
+          counterpart: 'Mamá',
+          type: 'debt',
+          totalAmount: 30000,
+          paidAmount: 0,
+          currency: 'ARS',
+          isCompleted: false,
+          createdAt: new Date().toISOString(),
+          updatedAt: new Date().toISOString(),
+        },
+        {
+          id: crypto.randomUUID(),
+          title: 'Cena cumpleaños',
+          counterpart: 'Lucas',
+          type: 'debt',
+          totalAmount: 20000,
+          paidAmount: 0,
+          currency: 'ARS',
+          isCompleted: false,
+          createdAt: new Date().toISOString(),
+          updatedAt: new Date().toISOString(),
+        },
+      ]);
+
+      render(
+        <BudgetProvider>
+          <CommitmentsView />
+        </BudgetProvider>
+      );
+
+      await waitFor(() => {
+        expect(screen.getByRole('button', { name: /Mamá \(1\)/i })).toBeInTheDocument();
+        expect(screen.getByRole('button', { name: /Lucas \(1\)/i })).toBeInTheDocument();
+      });
+
+      fireEvent.click(screen.getByRole('button', { name: /Mamá \(1\)/i }));
+
+      await waitFor(() => {
+        expect(screen.getByText('Préstamo 1')).toBeInTheDocument();
+        expect(screen.queryByText('Cena cumpleaños')).not.toBeInTheDocument();
+      });
+    });
   });
 });

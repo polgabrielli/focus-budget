@@ -1,27 +1,78 @@
-import React, { useState } from 'react';
+import React, { useState, useMemo } from 'react';
 import { useBudget } from '../../context/BudgetContext';
 import { type CommitmentType } from '../../types';
+import { convertAmount } from '../../services/currencyService';
 import { FreedomProgressBar } from './FreedomProgressBar';
 import { CommitmentCard } from './CommitmentCard';
 import { NewCommitmentModal } from './NewCommitmentModal';
-import { Plus, CheckCircle } from 'lucide-react';
+import { Plus, CheckCircle, Users } from 'lucide-react';
 
 export const CommitmentsView: React.FC = () => {
-  const { commitments } = useBudget();
+  const { commitments, activeCurrency, exchangeRate } = useBudget();
   const [activeTab, setActiveTab] = useState<CommitmentType>('debt');
+  const [selectedPerson, setSelectedPerson] = useState<string | null>(null);
   const [isNewModalOpen, setIsNewModalOpen] = useState(false);
   const [showCompleted, setShowCompleted] = useState(false);
 
-  const activeCommitments = commitments.filter(
-    (c) => c.type === activeTab && !c.isCompleted
+  const tabActiveCommitments = useMemo(
+    () => commitments.filter((c) => c.type === activeTab && !c.isCompleted),
+    [commitments, activeTab]
   );
 
+  // Unique people in the current tab with active debts/credits
+  const peopleList = useMemo(() => {
+    const counts = new Map<string, { displayName: string; count: number; remaining: number }>();
+    const rate = exchangeRate?.venta || 1400;
+
+    for (const c of tabActiveCommitments) {
+      const name = c.counterpart.trim();
+      if (!name) continue;
+      const key = name.toLowerCase();
+      const rem = convertAmount(
+        Math.max(0, c.totalAmount - c.paidAmount),
+        c.currency,
+        activeCurrency,
+        rate
+      );
+      const existing = counts.get(key);
+      if (existing) {
+        existing.count += 1;
+        existing.remaining += rem;
+      } else {
+        counts.set(key, { displayName: name, count: 1, remaining: rem });
+      }
+    }
+    return Array.from(counts.values()).sort((a, b) => b.remaining - a.remaining);
+  }, [tabActiveCommitments, activeCurrency, exchangeRate]);
+
+  // Reset person filter if switching tabs and person no longer exists
+  const effectivePerson =
+    selectedPerson &&
+    peopleList.some((p) => p.displayName.toLowerCase() === selectedPerson.toLowerCase())
+      ? selectedPerson
+      : null;
+
+  const activeCommitments = effectivePerson
+    ? tabActiveCommitments.filter(
+        (c) => c.counterpart.trim().toLowerCase() === effectivePerson.toLowerCase()
+      )
+    : tabActiveCommitments;
+
   const completedCommitments = commitments.filter(
-    (c) => c.type === activeTab && c.isCompleted
+    (c) =>
+      c.type === activeTab &&
+      c.isCompleted &&
+      (!effectivePerson ||
+        c.counterpart.trim().toLowerCase() === effectivePerson.toLowerCase())
   );
 
   const totalDebtsCount = commitments.filter((c) => c.type === 'debt' && !c.isCompleted).length;
   const totalCreditsCount = commitments.filter((c) => c.type === 'credit' && !c.isCompleted).length;
+
+  const selectedPersonSummary = effectivePerson
+    ? peopleList.find((p) => p.displayName.toLowerCase() === effectivePerson.toLowerCase())
+    : null;
+  const symbol = activeCurrency === 'ARS' ? '$' : 'US$';
 
   return (
     <div className="w-full max-w-md mx-auto px-4 flex flex-col gap-4 pb-24">
@@ -29,7 +80,10 @@ export const CommitmentsView: React.FC = () => {
       <div className="grid grid-cols-2 p-1 bg-surface border border-surfaceBorder rounded-2xl gap-1">
         <button
           type="button"
-          onClick={() => setActiveTab('debt')}
+          onClick={() => {
+            setActiveTab('debt');
+            setSelectedPerson(null);
+          }}
           className={`py-2.5 px-3 min-h-[42px] rounded-xl font-bold text-xs flex items-center justify-center gap-2 transition-colors active-press ${
             activeTab === 'debt'
               ? 'bg-indigo-600 text-white'
@@ -46,7 +100,10 @@ export const CommitmentsView: React.FC = () => {
 
         <button
           type="button"
-          onClick={() => setActiveTab('credit')}
+          onClick={() => {
+            setActiveTab('credit');
+            setSelectedPerson(null);
+          }}
           className={`py-2.5 px-3 min-h-[42px] rounded-xl font-bold text-xs flex items-center justify-center gap-2 transition-colors active-press ${
             activeTab === 'credit'
               ? 'bg-indigo-600 text-white'
@@ -65,10 +122,62 @@ export const CommitmentsView: React.FC = () => {
       {/* Freedom & Progress Bar */}
       <FreedomProgressBar type={activeTab} />
 
+      {/* Person Filter Bar (shown when there are 2+ people to filter easily) */}
+      {peopleList.length >= 2 && (
+        <div className="flex flex-col gap-2">
+          <div className="flex items-center gap-1.5 overflow-x-auto scrollbar-none pb-0.5">
+            <Users className="w-3.5 h-3.5 text-slate-400 shrink-0 mr-0.5" />
+            <button
+              type="button"
+              onClick={() => setSelectedPerson(null)}
+              className={`px-3 py-1.5 min-h-[32px] rounded-xl text-xs font-semibold shrink-0 border transition-colors active-press ${
+                !effectivePerson
+                  ? 'bg-indigo-600 text-white border-indigo-500'
+                  : 'bg-surface text-slate-300 border-surfaceBorder hover:text-white'
+              }`}
+            >
+              Todas ({tabActiveCommitments.length})
+            </button>
+            {peopleList.map((person) => {
+              const isSelected =
+                effectivePerson?.toLowerCase() === person.displayName.toLowerCase();
+              return (
+                <button
+                  key={person.displayName}
+                  type="button"
+                  onClick={() =>
+                    setSelectedPerson(isSelected ? null : person.displayName)
+                  }
+                  className={`px-3 py-1.5 min-h-[32px] rounded-xl text-xs font-semibold shrink-0 border transition-colors active-press ${
+                    isSelected
+                      ? 'bg-indigo-600 text-white border-indigo-500'
+                      : 'bg-surface text-slate-300 border-surfaceBorder hover:text-white'
+                  }`}
+                >
+                  {person.displayName} ({person.count})
+                </button>
+              );
+            })}
+          </div>
+
+          {selectedPersonSummary && (
+            <div className="bg-surfaceElevated border border-indigo-500/30 rounded-xl px-3.5 py-2 flex items-center justify-between text-xs animate-fadeIn">
+              <span className="text-slate-300">
+                Total pendiente {activeTab === 'debt' ? 'con' : 'de'}{' '}
+                <strong className="text-white">{selectedPersonSummary.displayName}</strong>
+              </span>
+              <span className="font-mono font-bold text-indigo-300 tabular-nums">
+                {symbol} {Math.round(selectedPersonSummary.remaining).toLocaleString('es-AR')}
+              </span>
+            </div>
+          )}
+        </div>
+      )}
+
       {/* Header of Active Commitments */}
       <div className="flex items-center justify-between px-0.5">
         <h3 className="text-xs font-semibold text-slate-300">
-          {activeTab === 'debt' ? 'Compromisos por Pagar' : 'Préstamos por Cobrar'}
+          {activeTab === 'debt' ? 'Deudas y Compromisos por Pagar' : 'Préstamos por Cobrar'}
         </h3>
         <button
           type="button"
@@ -91,7 +200,7 @@ export const CommitmentsView: React.FC = () => {
             </p>
             <p className="text-xs text-slate-400 max-w-xs">
               {activeTab === 'debt'
-                ? 'Disfrutá de tu tranquilidad o registrá un compromiso para llevar el seguimiento de cuotas.'
+                ? 'Disfrutá de tu tranquilidad o registrá una deuda con una persona para ir anotando cada pago.'
                 : 'Si prestás dinero a amigos o familiares, registralo acá para llevar la cuenta clara.'}
             </p>
             <button

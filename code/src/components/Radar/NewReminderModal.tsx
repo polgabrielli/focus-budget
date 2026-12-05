@@ -1,30 +1,59 @@
 import React, { useState, useEffect } from 'react';
 import { useBudget } from '../../context/BudgetContext';
-import { type CurrencyCode } from '../../types';
-import { X, Plus, Clock, Calendar, Repeat } from 'lucide-react';
+import { type CurrencyCode, type RecurrenceInterval, type Reminder } from '../../types';
+import { RECURRENCE_LABELS } from '../../services/calendarService';
+import { X, Plus, Check, Clock, Calendar, Repeat, Sparkles } from 'lucide-react';
 
 interface NewReminderModalProps {
+  reminderToEdit?: Reminder | null;
   onClose: () => void;
 }
 
-export const NewReminderModal: React.FC<NewReminderModalProps> = ({ onClose }) => {
-  const { addReminder, categories, activeCurrency, selectedDate, exchangeRate } = useBudget();
+const RECURRENCE_OPTIONS: RecurrenceInterval[] = [
+  'monthly',
+  'bimonthly',
+  'biweekly',
+  'weekly',
+  'yearly',
+];
+
+export const NewReminderModal: React.FC<NewReminderModalProps> = ({
+  reminderToEdit = null,
+  onClose,
+}) => {
+  const { addReminder, updateReminder, categories, activeCurrency, selectedDate, exchangeRate } =
+    useBudget();
+  const isEditing = Boolean(reminderToEdit);
 
   const expenseCategories = categories.filter((c) => c.type === 'expense');
 
-  const [title, setTitle] = useState('');
-  const [amountStr, setAmountStr] = useState('');
-  const [currency, setCurrency] = useState<CurrencyCode>(activeCurrency);
-  const [categoryId, setCategoryId] = useState('cat-hogar');
-  const [dueDate, setDueDate] = useState(selectedDate);
-  const [isRecurring, setIsRecurring] = useState(true);
+  const [title, setTitle] = useState(reminderToEdit?.title || '');
+  const [isVariableAmount, setIsVariableAmount] = useState(
+    Boolean(reminderToEdit?.isVariableAmount)
+  );
+  const [amountStr, setAmountStr] = useState(
+    reminderToEdit && reminderToEdit.amount > 0 ? String(reminderToEdit.amount) : ''
+  );
+  const [currency, setCurrency] = useState<CurrencyCode>(
+    reminderToEdit?.currency || activeCurrency
+  );
+  const [categoryId, setCategoryId] = useState(reminderToEdit?.categoryId || 'cat-hogar');
+  const [dueDate, setDueDate] = useState(reminderToEdit?.dueDate || selectedDate);
+  const [isRecurring, setIsRecurring] = useState(
+    reminderToEdit ? reminderToEdit.isRecurring : true
+  );
+  const [recurrenceInterval, setRecurrenceInterval] = useState<RecurrenceInterval>(
+    reminderToEdit?.recurrenceInterval || 'monthly'
+  );
+  const [notes, setNotes] = useState(reminderToEdit?.notes || '');
 
   const mepRate = exchangeRate?.mep?.venta || exchangeRate?.venta || 1400;
   const oficialRate = exchangeRate?.oficial?.venta || 1400;
 
   const parsedAmount = parseFloat(amountStr.replace(',', '.')) || 0;
   const symbol = currency === 'ARS' ? '$' : 'US$';
-  const isValid = Boolean(title.trim()) && parsedAmount > 0 && Boolean(dueDate);
+  const isAmountValid = isVariableAmount ? parsedAmount >= 0 : parsedAmount > 0;
+  const isValid = Boolean(title.trim()) && isAmountValid && Boolean(dueDate);
 
   useEffect(() => {
     const onEsc = (e: KeyboardEvent) => {
@@ -38,14 +67,31 @@ export const NewReminderModal: React.FC<NewReminderModalProps> = ({ onClose }) =
     e.preventDefault();
     if (!isValid) return;
 
-    await addReminder({
-      title: title.trim(),
-      amount: parsedAmount,
-      currency,
-      dueDate,
-      categoryId,
-      isRecurring,
-    });
+    if (reminderToEdit) {
+      await updateReminder(reminderToEdit.id, {
+        title: title.trim(),
+        amount: Math.max(0, parsedAmount),
+        isVariableAmount,
+        currency,
+        dueDate,
+        categoryId,
+        isRecurring,
+        recurrenceInterval: isRecurring ? recurrenceInterval : undefined,
+        notes: notes.trim(),
+      });
+    } else {
+      await addReminder({
+        title: title.trim(),
+        amount: Math.max(0, parsedAmount),
+        isVariableAmount,
+        currency,
+        dueDate,
+        categoryId,
+        isRecurring,
+        recurrenceInterval: isRecurring ? recurrenceInterval : undefined,
+        notes: notes.trim() || undefined,
+      });
+    }
 
     onClose();
   };
@@ -54,7 +100,7 @@ export const NewReminderModal: React.FC<NewReminderModalProps> = ({ onClose }) =
     <div
       role="dialog"
       aria-modal="true"
-      aria-label="Nuevo Vencimiento"
+      aria-label={isEditing ? 'Editar Vencimiento' : 'Nuevo Vencimiento'}
       onClick={onClose}
       className="fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-end sm:items-center justify-center p-0 sm:p-4 animate-fadeIn"
     >
@@ -68,7 +114,9 @@ export const NewReminderModal: React.FC<NewReminderModalProps> = ({ onClose }) =
             <div className="w-9 h-9 rounded-xl bg-amber-500/15 text-amber-400 flex items-center justify-center">
               <Clock className="w-4 h-4" />
             </div>
-            <h2 className="text-sm font-bold text-white">Nuevo Vencimiento</h2>
+            <h2 className="text-sm font-bold text-white">
+              {isEditing ? 'Editar Vencimiento' : 'Nuevo Vencimiento'}
+            </h2>
           </div>
           <button
             type="button"
@@ -85,24 +133,45 @@ export const NewReminderModal: React.FC<NewReminderModalProps> = ({ onClose }) =
           {/* Título del servicio */}
           <div className="flex flex-col gap-1.5">
             <label className="text-xs font-semibold text-slate-300">
-              Nombre del Servicio o Gasto
+              Nombre del Servicio o Pago
             </label>
             <input
               type="text"
               value={title}
               onChange={(e) => setTitle(e.target.value)}
-              placeholder="Ej: Internet Fibertel, Edenor, Alquiler, OSDE..."
+              placeholder="Ej: Internet Fibertel, Edenor, Expensas, Tarjeta..."
               className="w-full bg-background border border-surfaceBorder rounded-xl px-3.5 py-2.5 min-h-[42px] text-xs text-white placeholder-slate-500 focus:outline-none focus:border-indigo-500"
               required
               autoFocus
             />
           </div>
 
+          {/* Toggle: Variable Amount */}
+          <label className="bg-surfaceElevated border border-surfaceBorder rounded-2xl p-3.5 flex items-center justify-between cursor-pointer gap-2">
+            <div className="flex items-center gap-2.5">
+              <Sparkles className="w-4 h-4 text-amber-400 shrink-0" />
+              <div>
+                <span className="text-xs font-semibold text-slate-100 block">
+                  El monto varía cada vez
+                </span>
+                <span className="text-[11px] text-slate-400">
+                  Ideal para luz, gas, expensas o tarjeta: podés dejarlo vacío y confirmarlo al pagar
+                </span>
+              </div>
+            </div>
+            <input
+              type="checkbox"
+              checked={isVariableAmount}
+              onChange={(e) => setIsVariableAmount(e.target.checked)}
+              className="w-4 h-4 accent-amber-500 rounded shrink-0"
+            />
+          </label>
+
           {/* Monto y Moneda */}
           <div className="grid grid-cols-3 gap-2">
             <div className="col-span-2 flex flex-col gap-1.5">
               <label className="text-xs font-semibold text-slate-300">
-                Monto Estimado
+                {isVariableAmount ? 'Monto aproximado (opcional)' : 'Monto Estimado'}
               </label>
               <div className="relative">
                 <span className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 font-bold text-xs">
@@ -112,12 +181,12 @@ export const NewReminderModal: React.FC<NewReminderModalProps> = ({ onClose }) =
                   type="number"
                   inputMode="decimal"
                   step="any"
-                  min="1"
+                  min={isVariableAmount ? '0' : '1'}
                   value={amountStr}
                   onChange={(e) => setAmountStr(e.target.value)}
-                  placeholder="0"
-                  className="w-full bg-background border border-surfaceBorder rounded-xl pl-9 pr-3 py-2.5 min-h-[42px] text-sm font-mono tabular-nums font-bold text-white focus:outline-none focus:border-indigo-500"
-                  required
+                  placeholder={isVariableAmount ? 'A confirmar al pagar' : '0'}
+                  className="w-full bg-background border border-surfaceBorder rounded-xl pl-9 pr-3 py-2.5 min-h-[42px] text-sm font-mono tabular-nums font-bold text-white placeholder:text-xs placeholder:font-sans placeholder:font-normal placeholder-slate-500 focus:outline-none focus:border-indigo-500"
+                  required={!isVariableAmount}
                 />
               </div>
             </div>
@@ -179,26 +248,61 @@ export const NewReminderModal: React.FC<NewReminderModalProps> = ({ onClose }) =
             />
           </div>
 
-          {/* Recurrente Mensual Toggle */}
-          <label className="bg-surfaceElevated border border-surfaceBorder rounded-2xl p-3.5 flex items-center justify-between cursor-pointer">
-            <div className="flex items-center gap-2.5">
-              <Repeat className="w-4 h-4 text-indigo-400 shrink-0" />
-              <div>
-                <span className="text-xs font-semibold text-slate-100 block">
-                  ¿Se repite todos los meses?
-                </span>
-                <span className="text-xs text-slate-400">
-                  Al pagarlo se renovará para el mes próximo
-                </span>
+          {/* Recurrente Toggle + Frequency */}
+          <div className="bg-surfaceElevated border border-surfaceBorder rounded-2xl p-3.5 flex flex-col gap-2.5">
+            <label className="flex items-center justify-between cursor-pointer">
+              <div className="flex items-center gap-2.5">
+                <Repeat className="w-4 h-4 text-indigo-400 shrink-0" />
+                <div>
+                  <span className="text-xs font-semibold text-slate-100 block">
+                    ¿Es un pago recurrente?
+                  </span>
+                  <span className="text-[11px] text-slate-400">
+                    Al pagarlo se renueva automáticamente para la próxima fecha
+                  </span>
+                </div>
               </div>
-            </div>
+              <input
+                type="checkbox"
+                checked={isRecurring}
+                onChange={(e) => setIsRecurring(e.target.checked)}
+                className="w-4 h-4 accent-indigo-500 rounded shrink-0"
+              />
+            </label>
+
+            {isRecurring && (
+              <div className="pt-2.5 border-t border-surfaceBorder/70 flex flex-wrap gap-1.5 animate-fadeIn">
+                {RECURRENCE_OPTIONS.map((opt) => (
+                  <button
+                    key={opt}
+                    type="button"
+                    onClick={() => setRecurrenceInterval(opt)}
+                    className={`px-2.5 py-1.5 min-h-[30px] rounded-lg text-xs font-semibold border transition-colors active-press ${
+                      recurrenceInterval === opt
+                        ? 'bg-indigo-600 text-white border-indigo-500'
+                        : 'bg-background text-slate-300 border-surfaceBorder hover:text-white'
+                    }`}
+                  >
+                    {RECURRENCE_LABELS[opt]}
+                  </button>
+                ))}
+              </div>
+            )}
+          </div>
+
+          {/* Optional notes (client number, payment instructions) */}
+          <div className="flex flex-col gap-1.5">
+            <label className="text-xs font-semibold text-slate-300">
+              Nota o N° de cliente (opcional)
+            </label>
             <input
-              type="checkbox"
-              checked={isRecurring}
-              onChange={(e) => setIsRecurring(e.target.checked)}
-              className="w-4 h-4 accent-indigo-500 rounded"
+              type="text"
+              value={notes}
+              onChange={(e) => setNotes(e.target.value)}
+              placeholder="Ej: Cliente 459201, pagar por PagoMisCuentas..."
+              className="w-full bg-background border border-surfaceBorder rounded-xl px-3.5 py-2.5 min-h-[42px] text-xs text-white placeholder-slate-500 focus:outline-none focus:border-indigo-500"
             />
-          </label>
+          </div>
 
           {/* Submit */}
           <div className="pt-2">
@@ -211,8 +315,12 @@ export const NewReminderModal: React.FC<NewReminderModalProps> = ({ onClose }) =
                   : 'bg-surfaceHighlight text-slate-500 cursor-not-allowed'
               }`}
             >
-              <Plus className="w-4 h-4 stroke-[2.5]" />
-              <span>Guardar en Radar</span>
+              {isEditing ? (
+                <Check className="w-4 h-4 stroke-[2.5]" />
+              ) : (
+                <Plus className="w-4 h-4 stroke-[2.5]" />
+              )}
+              <span>{isEditing ? 'Guardar Cambios' : 'Guardar en Radar'}</span>
             </button>
           </div>
         </form>

@@ -145,5 +145,59 @@ describe('Radar de Vencimientos & Sincronización (Fase 3)', () => {
         expect(icsBtn).toBeInTheDocument();
       });
     });
+
+    it('allows creating a variable-amount recurring service with no fixed amount (A confirmar)', async () => {
+      render(
+        <BudgetProvider>
+          <RemindersView />
+        </BudgetProvider>
+      );
+
+      fireEvent.click(screen.getByRole('button', { name: /Nuevo/i }));
+
+      fireEvent.change(screen.getByPlaceholderText(/Internet Fibertel/i), {
+        target: { value: 'Gas Metrogas' },
+      });
+
+      // Toggle variable amount ON (leaving amount empty = 0)
+      fireEvent.click(screen.getByText(/El monto varía cada vez/i));
+      // Select bimonthly recurrence
+      fireEvent.click(screen.getByRole('button', { name: 'Bimestral' }));
+
+      fireEvent.click(screen.getByRole('button', { name: /Guardar en Radar/i }));
+
+      await waitFor(async () => {
+        const inDb = await db.reminders.where('title').equals('Gas Metrogas').first();
+        expect(inDb).toBeDefined();
+        expect(inDb?.amount).toBe(0);
+        expect(inDb?.isVariableAmount).toBe(true);
+        expect(inDb?.recurrenceInterval).toBe('bimonthly');
+      });
+
+      await waitFor(() => {
+        expect(screen.getByText('A confirmar')).toBeInTheDocument();
+        expect(screen.getByText('Bimestral')).toBeInTheDocument();
+        expect(screen.getByRole('button', { name: /Ingresar y Pagar/i })).toBeInTheDocument();
+      });
+    });
+
+    it('renders the notification settings panel and allows configuring lead days', async () => {
+      render(
+        <BudgetProvider>
+          <RemindersView />
+        </BudgetProvider>
+      );
+
+      expect(screen.getByText('Notificaciones anti-olvido')).toBeInTheDocument();
+
+      fireEvent.click(screen.getByRole('button', { name: /Configurar notificaciones/i }));
+
+      await waitFor(() => {
+        expect(screen.getByText('7 días antes')).toBeInTheDocument();
+        expect(screen.getByText('3 días antes')).toBeInTheDocument();
+        expect(screen.getByText('1 día antes')).toBeInTheDocument();
+        expect(screen.getByText('Avisar también fechas límite de deudas')).toBeInTheDocument();
+      });
+    });
   });
 });

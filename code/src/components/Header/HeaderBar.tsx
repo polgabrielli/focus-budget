@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { useBudget } from '../../context/BudgetContext';
-import { Calendar, SlidersHorizontal, ChevronLeft, ChevronRight } from 'lucide-react';
+import { Calendar, SlidersHorizontal, ChevronLeft, ChevronRight, Bell } from 'lucide-react';
 import { ReportsAndAiModal } from '../Export/ReportsAndAiModal';
 
 const MONTH_NAMES = [
@@ -11,11 +11,15 @@ const MONTH_NAMES = [
 export const HeaderBar: React.FC = () => {
   const {
     activeView,
+    setActiveView,
     datePreset,
     setDatePreset,
     shiftMonth,
     selectedDate,
+    upcomingAlerts,
   } = useBudget();
+
+  const urgentAlertsCount = upcomingAlerts.filter((a) => a.daysDiff <= 3).length;
 
   const [isReportsOpen, setIsReportsOpen] = useState(false);
 
@@ -50,6 +54,22 @@ export const HeaderBar: React.FC = () => {
           </div>
 
           <div className="flex items-center gap-1.5 shrink-0">
+            {/* Quick Alerts / Radar Shortcut */}
+            <button
+              type="button"
+              onClick={() => setActiveView('reminders')}
+              className="relative p-2 min-w-[34px] min-h-[34px] flex items-center justify-center rounded-lg bg-surface hover:bg-surfaceHighlight text-slate-300 hover:text-white border border-surfaceBorder active-press"
+              title="Ver alertas y notificaciones de vencimientos"
+              aria-label="Ver alertas de vencimientos"
+            >
+              <Bell className={`w-4 h-4 ${urgentAlertsCount > 0 ? 'text-amber-400' : 'text-slate-400'}`} />
+              {urgentAlertsCount > 0 && (
+                <span className="absolute -top-1 -right-1 min-w-[16px] h-[16px] px-1 bg-amber-500 text-amber-950 rounded-full text-[10px] font-bold tabular-nums flex items-center justify-center ring-2 ring-background">
+                  {urgentAlertsCount}
+                </span>
+              )}
+            </button>
+
             {/* Reports, Import/Export, AI & Backup trigger */}
             <button
               type="button"

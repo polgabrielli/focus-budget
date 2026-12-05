@@ -166,6 +166,13 @@ export class FocusBudgetDatabase extends Dexie {
       reminders: 'id, title, dueDate, status, deletedAt',
       exchangeRates: 'id, fetchedAt',
     });
+    this.version(2).stores({
+      transactions: 'id, date, type, categoryId, commitmentId, reminderId, deletedAt, createdAt',
+      categories: 'id, type, sortOrder',
+      commitments: 'id, type, isCompleted, deletedAt',
+      reminders: 'id, title, dueDate, status, deletedAt',
+      exchangeRates: 'id, fetchedAt',
+    });
   }
 }
 

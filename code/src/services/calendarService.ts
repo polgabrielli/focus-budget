@@ -1,4 +1,39 @@
-import { type Reminder } from '../types';
+import { type Commitment, type RecurrenceInterval, type Reminder } from '../types';
+
+export const RECURRENCE_LABELS: Record<RecurrenceInterval, string> = {
+  weekly: 'Semanal',
+  biweekly: 'Quincenal',
+  monthly: 'Mensual',
+  bimonthly: 'Bimestral',
+  yearly: 'Anual',
+};
+
+function formatReminderAmountText(reminder: Reminder): string {
+  const currencySymbol = reminder.currency === 'ARS' ? '$' : 'US$';
+  if (reminder.isVariableAmount && reminder.amount <= 0) {
+    return 'Monto variable (a confirmar)';
+  }
+  const formatted = `${currencySymbol} ${reminder.amount.toLocaleString('es-AR')}`;
+  return reminder.isVariableAmount ? `~ ${formatted} (monto variable)` : formatted;
+}
+
+function getIcsRrule(reminder: Reminder): string | null {
+  if (!reminder.isRecurring) return null;
+  const interval = reminder.recurrenceInterval || 'monthly';
+  switch (interval) {
+    case 'weekly':
+      return 'RRULE:FREQ=WEEKLY';
+    case 'biweekly':
+      return 'RRULE:FREQ=WEEKLY;INTERVAL=2';
+    case 'bimonthly':
+      return 'RRULE:FREQ=MONTHLY;INTERVAL=2';
+    case 'yearly':
+      return 'RRULE:FREQ=YEARLY';
+    case 'monthly':
+    default:
+      return 'RRULE:FREQ=MONTHLY';
+  }
+}
 
 /**
  * Generates a Google Calendar Universal Link with pre-filled title, details, and reminder date.
@@ -16,9 +51,11 @@ export function generateGoogleCalendarUrl(reminder: Reminder): string {
   const endDay = String(d.getDate()).padStart(2, '0');
   const cleanEndDate = `${endYear}${endMonth}${endDay}`;
 
+  const amountText = formatReminderAmountText(reminder);
   const title = encodeURIComponent(`💳 Vencimiento: ${reminder.title}`);
+  const notesLine = reminder.notes ? `\nNota: ${reminder.notes}` : '';
   const details = encodeURIComponent(
-    `Recordatorio de pago Focus Budget.\nMonto: ${reminder.currency === 'ARS' ? '$' : 'US$'} ${reminder.amount.toLocaleString('es-AR')}\nRegistrado en la app Focus Budget.`
+    `Recordatorio de pago Focus Budget.\nMonto: ${amountText}${notesLine}\nRegistrado en la app Focus Budget.`
   );
 
   return `https://calendar.google.com/calendar/render?action=TEMPLATE&text=${title}&details=${details}&dates=${cleanDate}/${cleanEndDate}`;
@@ -36,31 +73,34 @@ export function sanitizeIcsText(value: string): string {
     .trim();
 }
 
-/**
- * Generates an RFC 5545 standard .ics file content with staggered alarms
- * (7 days before, 3 days before, 1 day before, and day of due date).
- * Compatible with Apple Calendar and Google Calendar.
- */
-export function generateIcsContent(reminder: Reminder): string {
+function buildReminderVevent(reminder: Reminder, nowStamp: string): string[] {
   const cleanDate = reminder.dueDate.replace(/[^0-9]/g, '').slice(0, 8);
   const safeId = reminder.id.replace(/[^a-zA-Z0-9_-]/g, '');
   const safeTitle = sanitizeIcsText(reminder.title);
   const currencySymbol = reminder.currency === 'ARS' ? '$' : 'US$';
-  const nowStamp = new Date().toISOString().replace(/[-:]/g, '').split('.')[0] + 'Z';
+  const summaryAmount =
+    reminder.isVariableAmount && reminder.amount <= 0
+      ? 'Monto variable'
+      : `${currencySymbol} ${reminder.amount}`;
+  const descriptionAmount = formatReminderAmountText(reminder);
+  const safeNotes = reminder.notes ? `\\nNota: ${sanitizeIcsText(reminder.notes)}` : '';
+  const rrule = getIcsRrule(reminder);
 
-  return [
-    'BEGIN:VCALENDAR',
-    'VERSION:2.0',
-    'PRODID:-//Focus Budget//Vencimientos//ES',
-    'CALSCALE:GREGORIAN',
-    'METHOD:PUBLISH',
+  const lines = [
     'BEGIN:VEVENT',
     `UID:focusbudget-reminder-${safeId}@focusbudget.app`,
     `DTSTAMP:${nowStamp}`,
     `DTSTART;VALUE=DATE:${cleanDate}`,
-    `SUMMARY:💳 Vencimiento: ${safeTitle} (${currencySymbol} ${reminder.amount})`,
-    `DESCRIPTION:Recordatorio de vencimiento Focus Budget\\nMonto: ${currencySymbol} ${reminder.amount.toLocaleString('es-AR')}`,
+    `SUMMARY:💳 Vencimiento: ${safeTitle} (${summaryAmount})`,
+    `DESCRIPTION:Recordatorio de vencimiento Focus Budget\\nMonto: ${descriptionAmount}${safeNotes}`,
     'STATUS:CONFIRMED',
+  ];
+
+  if (rrule) {
+    lines.push(rrule);
+  }
+
+  lines.push(
     // Alarma 1: 7 días antes a las 9:00 AM (-P7D)
     'BEGIN:VALARM',
     'TRIGGER:-P7D',
@@ -85,7 +125,97 @@ export function generateIcsContent(reminder: Reminder): string {
     'ACTION:DISPLAY',
     `DESCRIPTION:HOY vence ${safeTitle}`,
     'END:VALARM',
+    'END:VEVENT'
+  );
+
+  return lines;
+}
+
+function buildCommitmentVevent(commitment: Commitment, nowStamp: string): string[] {
+  if (!commitment.dueDate) return [];
+  const cleanDate = commitment.dueDate.replace(/[^0-9]/g, '').slice(0, 8);
+  const safeId = commitment.id.replace(/[^a-zA-Z0-9_-]/g, '');
+  const safeTitle = sanitizeIcsText(`${commitment.counterpart} - ${commitment.title}`);
+  const remaining = Math.max(0, commitment.totalAmount - commitment.paidAmount);
+  const currencySymbol = commitment.currency === 'ARS' ? '$' : 'US$';
+
+  return [
+    'BEGIN:VEVENT',
+    `UID:focusbudget-commitment-${safeId}@focusbudget.app`,
+    `DTSTAMP:${nowStamp}`,
+    `DTSTART;VALUE=DATE:${cleanDate}`,
+    `SUMMARY:🤝 Deuda: ${safeTitle} (${currencySymbol} ${remaining})`,
+    `DESCRIPTION:Compromiso registrado en Focus Budget\\nResta pagar: ${currencySymbol} ${remaining.toLocaleString('es-AR')}`,
+    'STATUS:CONFIRMED',
+    'BEGIN:VALARM',
+    'TRIGGER:-P3D',
+    'ACTION:DISPLAY',
+    `DESCRIPTION:Recordatorio deuda: ${safeTitle} en 3 días`,
+    'END:VALARM',
+    'BEGIN:VALARM',
+    'TRIGGER:-P1D',
+    'ACTION:DISPLAY',
+    `DESCRIPTION:Mañana vence deuda con ${sanitizeIcsText(commitment.counterpart)}`,
+    'END:VALARM',
+    'BEGIN:VALARM',
+    'TRIGGER:-PT0M',
+    'ACTION:DISPLAY',
+    `DESCRIPTION:HOY vence deuda: ${safeTitle}`,
+    'END:VALARM',
     'END:VEVENT',
+  ];
+}
+
+/**
+ * Generates an RFC 5545 standard .ics file content with staggered alarms
+ * (7 days before, 3 days before, 1 day before, and day of due date).
+ * Compatible with Apple Calendar and Google Calendar.
+ */
+export function generateIcsContent(reminder: Reminder): string {
+  const nowStamp = new Date().toISOString().replace(/[-:]/g, '').split('.')[0] + 'Z';
+
+  return [
+    'BEGIN:VCALENDAR',
+    'VERSION:2.0',
+    'PRODID:-//Focus Budget//Vencimientos//ES',
+    'CALSCALE:GREGORIAN',
+    'METHOD:PUBLISH',
+    ...buildReminderVevent(reminder, nowStamp),
+    'END:VCALENDAR',
+  ].join('\r\n');
+}
+
+/**
+ * Generates a single batch RFC 5545 .ics file containing all pending reminders
+ * (with RRULE recurrence and 4 staggered alarms) and optionally debt due dates.
+ */
+export function generateBatchIcsContent(
+  reminders: Reminder[],
+  commitments: Commitment[] = []
+): string {
+  const nowStamp = new Date().toISOString().replace(/[-:]/g, '').split('.')[0] + 'Z';
+  const events: string[] = [];
+
+  for (const r of reminders) {
+    if (r.status === 'pending' && !r.deletedAt && r.dueDate) {
+      events.push(...buildReminderVevent(r, nowStamp));
+    }
+  }
+
+  for (const c of commitments) {
+    if (c.type === 'debt' && !c.isCompleted && !c.deletedAt && c.dueDate) {
+      events.push(...buildCommitmentVevent(c, nowStamp));
+    }
+  }
+
+  return [
+    'BEGIN:VCALENDAR',
+    'VERSION:2.0',
+    'PRODID:-//Focus Budget//Vencimientos//ES',
+    'CALSCALE:GREGORIAN',
+    'METHOD:PUBLISH',
+    'X-WR-CALNAME:Focus Budget Vencimientos',
+    ...events,
     'END:VCALENDAR',
   ].join('\r\n');
 }
@@ -108,6 +238,25 @@ export function downloadIcsFile(reminder: Reminder): void {
 }
 
 /**
+ * Downloads a batch .ics file with all active reminders and optional commitments.
+ */
+export function downloadAllRemindersIcs(
+  reminders: Reminder[],
+  commitments: Commitment[] = []
+): void {
+  const icsText = generateBatchIcsContent(reminders, commitments);
+  const blob = new Blob([icsText], { type: 'text/calendar;charset=utf-8' });
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement('a');
+  link.href = url;
+  link.setAttribute('download', 'focus_budget_vencimientos.ics');
+  document.body.appendChild(link);
+  link.click();
+  document.body.removeChild(link);
+  URL.revokeObjectURL(url);
+}
+
+/**
  * Calculates days remaining until dueDate and returns urgency level + human-readable label.
  * Semáforo:
  * - 'expired': < 0 days (Vencido)
@@ -117,13 +266,16 @@ export function downloadIcsFile(reminder: Reminder): void {
  * - 'normal': 5 to 7 days (En X días) - Green
  * - 'distant': > 7 days
  */
-export function calculateDueUrgency(dueDate: string): {
+export function calculateDueUrgency(
+  dueDate: string,
+  referenceDate?: Date
+): {
   daysDiff: number;
   urgency: 'expired' | 'today' | 'tomorrow' | 'soon' | 'normal' | 'distant';
   label: string;
   badgeClass: string;
 } {
-  const today = new Date();
+  const today = referenceDate ? new Date(referenceDate.getTime()) : new Date();
   today.setHours(0, 0, 0, 0);
 
   const target = new Date(`${dueDate}T00:00:00`);
