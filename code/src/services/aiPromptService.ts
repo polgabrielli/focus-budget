@@ -16,6 +16,8 @@ export interface PromptGenerationData {
     income: number;
     expense: number;
     balance: number;
+    openingBalance?: number;
+    availableBalance?: number;
   };
   freedomPercentage: number;
   exchangeRate?: number;
@@ -99,10 +101,18 @@ export function buildLocalAiPrompt(data: PromptGenerationData): string {
 ## 📊 1. Resumen del Período: ${periodLabel}
 
 * **Moneda de análisis:** ${currency} (${symbol})
-* **Ingresos Totales:** ${symbol} ${format(totals.income)}
+${
+  totals.openingBalance
+    ? `* **Saldo inicial / Arrastre:** ${symbol} ${format(totals.openingBalance)}\n`
+    : ''
+}* **Ingresos Totales:** ${symbol} ${format(totals.income)}
 * **Gastos Totales:** ${symbol} ${format(totals.expense)}
 * **Balance Neto:** ${symbol} ${format(totals.balance)} ${totals.balance >= 0 ? '(Superávit positivo 🎉)' : '(Déficit a compensar 🛡️)'}
-* **Índice de Libertad de Deudas:** ${Math.round(freedomPercentage)}% libre de deudas
+${
+  totals.openingBalance !== undefined && totals.openingBalance !== 0 && totals.availableBalance !== undefined
+    ? `* **Disponible Real (incluyendo arrastre):** ${symbol} ${format(totals.availableBalance)}\n`
+    : ''
+}* **Índice de Libertad de Deudas:** ${Math.round(freedomPercentage)}% libre de deudas
 
 ---
 

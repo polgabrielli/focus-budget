@@ -11,8 +11,14 @@ import {
   type Reminder,
   type RecurrenceInterval,
   type NotificationSettings,
+  type MonthBalanceAnchor,
+  type MonthBalanceMode,
 } from '../types';
 import { fetchExchangeRate, convertAmount } from '../services/currencyService';
+import {
+  type CarryoverResolution,
+  resolveMonthOpeningBalance,
+} from '../services/carryoverService';
 import {
   type DueAlert,
   buildUpcomingAlerts,
@@ -190,11 +196,24 @@ interface BudgetContextType {
     categories?: Category[];
     commitments?: Commitment[];
     reminders?: Reminder[];
+    monthBalances?: MonthBalanceAnchor[];
   }) => Promise<void>;
+  monthBalances: MonthBalanceAnchor[];
+  currentCarryover: CarryoverResolution;
+  setMonthOpeningBalance: (params: {
+    month?: string;
+    openingBalance: number;
+    currency?: CurrencyCode;
+    mode?: MonthBalanceMode;
+    note?: string;
+  }) => Promise<void>;
+  clearMonthOpeningBalance: (month?: string) => Promise<void>;
   currentTotals: {
     income: number;
     expense: number;
     balance: number;
+    openingBalance: number;
+    availableBalance: number;
   };
   categoryTotals: Record<string, number>;
   refreshData: () => Promise<void>;
@@ -302,6 +321,8 @@ export const BudgetProvider: React.FC<{ children: React.ReactNode }> = ({ childr
   const [allTransactionsForMonth, setAllTransactionsForMonth] = useState<Transaction[]>([]);
   const [commitments, setCommitments] = useState<Commitment[]>([]);
   const [reminders, setReminders] = useState<Reminder[]>([]);
+  const [monthBalances, setMonthBalances] = useState<MonthBalanceAnchor[]>([]);
+  const [carryoverTransactions, setCarryoverTransactions] = useState<Transaction[]>([]);
   const [notificationSettings, setNotificationSettings] = useState<NotificationSettings>(() =>
     loadNotificationSettings()
   );
@@ -548,6 +569,30 @@ export const BudgetProvider: React.FC<{ children: React.ReactNode }> = ({ childr
         .filter((r) => !r.deletedAt)
         .toArray();
       setReminders(remItems);
+
+      const balanceAnchors = await db.monthBalances.toArray();
+      setMonthBalances(balanceAnchors);
+
+      // Only query earlier transactions when an anchor strictly precedes currentMonth (for automatic carryover)
+      const hasDirectAnchor = balanceAnchors.some((a) => a.month === currentMonth);
+      const latestEarlierAnchor = !hasDirectAnchor
+        ? balanceAnchors
+            .filter((a) => /^\d{4}-\d{2}$/.test(a.month) && a.month < currentMonth)
+            .sort((a, b) => b.month.localeCompare(a.month))[0]
+        : null;
+
+      if (latestEarlierAnchor) {
+        const startBound = `${latestEarlierAnchor.month}-01`;
+        const endBound = `${currentMonth}-01`;
+        const priorItems = await db.transactions
+          .where('date')
+          .between(startBound, endBound, true, false)
+          .filter((t) => !t.deletedAt)
+          .toArray();
+        setCarryoverTransactions(priorItems);
+      } else {
+        setCarryoverTransactions([]);
+      }
     } catch (err) {
       console.error('Error refreshing data:', err);
     }
@@ -1192,12 +1237,46 @@ export const BudgetProvider: React.FC<{ children: React.ReactNode }> = ({ childr
     await refreshData();
   };
 
+  // Set or calibrate opening balance anchor for a specific month (defaults to active month)
+  const setMonthOpeningBalance = async (params: {
+    month?: string;
+    openingBalance: number;
+    currency?: CurrencyCode;
+    mode?: MonthBalanceMode;
+    note?: string;
+  }) => {
+    const targetMonth = params.month || selectedDate.substring(0, 7);
+    if (!/^\d{4}-\d{2}$/.test(targetMonth) || !Number.isFinite(params.openingBalance)) {
+      return;
+    }
+
+    const anchor: MonthBalanceAnchor = {
+      month: targetMonth,
+      openingBalance: Math.round(params.openingBalance * 100) / 100,
+      currency: params.currency || activeCurrency,
+      mode: params.mode || 'manual',
+      note: params.note ? params.note.trim().slice(0, 200) : '',
+      updatedAt: new Date().toISOString(),
+    };
+
+    await db.monthBalances.put(anchor);
+    await refreshData();
+  };
+
+  // Remove manual/calibrated anchor for a month so it falls back to automatic carryover (or 0)
+  const clearMonthOpeningBalance = async (month?: string) => {
+    const targetMonth = month || selectedDate.substring(0, 7);
+    await db.monthBalances.delete(targetMonth);
+    await refreshData();
+  };
+
   // Restore Backup JSON with strict schema validation and sanitization
   const restoreBackup = async (payload: {
     transactions?: Transaction[];
     categories?: Category[];
     commitments?: Commitment[];
     reminders?: Reminder[];
+    monthBalances?: MonthBalanceAnchor[];
   }) => {
     if (!payload || typeof payload !== 'object' || Array.isArray(payload)) {
       throw new Error('El archivo de respaldo no tiene una estructura JSON válida.');
@@ -1207,7 +1286,8 @@ export const BudgetProvider: React.FC<{ children: React.ReactNode }> = ({ childr
       Array.isArray(payload.transactions) ||
       Array.isArray(payload.categories) ||
       Array.isArray(payload.commitments) ||
-      Array.isArray(payload.reminders);
+      Array.isArray(payload.reminders) ||
+      Array.isArray(payload.monthBalances);
 
     if (!hasRecognizedCollection) {
       throw new Error('El respaldo no contiene colecciones válidas de Focus Budget.');
@@ -1410,6 +1490,31 @@ export const BudgetProvider: React.FC<{ children: React.ReactNode }> = ({ childr
       }
     }
 
+    if (Array.isArray(payload.monthBalances)) {
+      const safeMonthBalances: MonthBalanceAnchor[] = payload.monthBalances
+        .filter(
+          (b): b is MonthBalanceAnchor =>
+            Boolean(b) &&
+            typeof b === 'object' &&
+            typeof b.month === 'string' &&
+            /^\d{4}-\d{2}$/.test(b.month) &&
+            typeof b.openingBalance === 'number' &&
+            Number.isFinite(b.openingBalance)
+        )
+        .map((b) => ({
+          month: b.month,
+          openingBalance: Math.round(b.openingBalance * 100) / 100,
+          currency: b.currency === 'USD' ? 'USD' : 'ARS',
+          mode: b.mode === 'calibrated' ? 'calibrated' : 'manual',
+          note: typeof b.note === 'string' ? b.note.slice(0, 200) : '',
+          updatedAt: typeof b.updatedAt === 'string' ? b.updatedAt : nowIso,
+        }));
+
+      if (safeMonthBalances.length > 0) {
+        await db.monthBalances.bulkPut(safeMonthBalances);
+      }
+    }
+
     await refreshData();
   };
 
@@ -1443,6 +1548,19 @@ export const BudgetProvider: React.FC<{ children: React.ReactNode }> = ({ childr
     return categories.filter((c) => c.type === transactionType);
   }, [categories, transactionType]);
 
+  // Resolve opening balance / carryover for the active month
+  const currentCarryover = useMemo<CarryoverResolution>(() => {
+    const currentMonth = selectedDate.substring(0, 7);
+    const fallbackRate = exchangeRate?.venta || 1400;
+    return resolveMonthOpeningBalance(
+      currentMonth,
+      monthBalances,
+      carryoverTransactions,
+      activeCurrency,
+      fallbackRate
+    );
+  }, [selectedDate, monthBalances, carryoverTransactions, activeCurrency, exchangeRate]);
+
   // Calculate Totals for the current month using convertAmount
   const currentTotals = useMemo(() => {
     let income = 0;
@@ -1460,12 +1578,18 @@ export const BudgetProvider: React.FC<{ children: React.ReactNode }> = ({ childr
       }
     });
 
+    const balance = income - expense;
+    const openingBalance = currentCarryover.amount;
+    const availableBalance = openingBalance + balance;
+
     return {
       income,
       expense,
-      balance: income - expense,
+      balance,
+      openingBalance,
+      availableBalance,
     };
-  }, [allTransactionsForMonth, activeCurrency, exchangeRate]);
+  }, [allTransactionsForMonth, activeCurrency, exchangeRate, currentCarryover]);
 
   // Calculate category totals for the donut dial
   const categoryTotals = useMemo(() => {
@@ -1587,6 +1711,10 @@ export const BudgetProvider: React.FC<{ children: React.ReactNode }> = ({ childr
         payReminder,
         deleteReminder,
         restoreBackup,
+        monthBalances,
+        currentCarryover,
+        setMonthOpeningBalance,
+        clearMonthOpeningBalance,
         currentTotals,
         categoryTotals,
         refreshData,

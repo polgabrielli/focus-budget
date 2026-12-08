@@ -150,12 +150,14 @@ export const ReportsAndAiModal: React.FC<ReportsAndAiModalProps> = ({ onClose })
     const allCats = await db.categories.toArray();
     const allComms = await db.commitments.toArray();
     const allRems = await db.reminders.toArray();
+    const allMonthBalances = await db.monthBalances.toArray();
 
     downloadBackupJson({
       transactions: allTxs,
       categories: allCats,
       commitments: allComms,
       reminders: allRems,
+      monthBalances: allMonthBalances,
     });
   };
 
@@ -221,6 +223,7 @@ export const ReportsAndAiModal: React.FC<ReportsAndAiModalProps> = ({ onClose })
       const allCats = await db.categories.toArray();
       const allComms = await db.commitments.toArray();
       const allRems = await db.reminders.toArray();
+      const allMonthBalances = await db.monthBalances.toArray();
 
       const payload = {
         app: 'FocusBudget',
@@ -229,6 +232,7 @@ export const ReportsAndAiModal: React.FC<ReportsAndAiModalProps> = ({ onClose })
         categories: allCats,
         commitments: allComms,
         reminders: allRems,
+        monthBalances: allMonthBalances,
       };
 
       const res = await fetch(`${safeOrigin}/api/backup`, {

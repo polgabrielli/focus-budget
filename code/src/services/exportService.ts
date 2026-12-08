@@ -1,5 +1,11 @@
 import * as XLSX from 'xlsx';
-import { type Transaction, type Category, type Commitment, type Reminder } from '../types';
+import {
+  type Transaction,
+  type Category,
+  type Commitment,
+  type Reminder,
+  type MonthBalanceAnchor,
+} from '../types';
 
 export interface ExportFilterOptions {
   scope: 'month' | 'all' | 'hija' | 'category';
@@ -180,6 +186,7 @@ export function downloadBackupJson(backupData: {
   categories: Category[];
   commitments: Commitment[];
   reminders: Reminder[];
+  monthBalances?: MonthBalanceAnchor[];
 }): void {
   const payload = {
     app: 'FocusBudget',

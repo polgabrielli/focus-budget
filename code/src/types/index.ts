@@ -78,6 +78,17 @@ export interface NotificationSettings {
   includeCommitments: boolean; // Also notify for debts with dueDate
 }
 
+export type MonthBalanceMode = 'manual' | 'calibrated';
+
+export interface MonthBalanceAnchor {
+  month: string; // Primary key 'YYYY-MM'
+  openingBalance: number; // Signed opening balance (negative = descubierto / overdraft)
+  currency: CurrencyCode;
+  mode: MonthBalanceMode;
+  note?: string;
+  updatedAt: string; // ISO
+}
+
 export type UsdRateType = 'oficial' | 'mep' | 'blue';
 
 export interface ExchangeRateDetail {

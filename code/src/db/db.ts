@@ -4,7 +4,8 @@ import {
   type Category, 
   type Commitment, 
   type Reminder, 
-  type ExchangeRateCache 
+  type ExchangeRateCache,
+  type MonthBalanceAnchor,
 } from '../types';
 
 export const INITIAL_CATEGORIES: Category[] = [
@@ -156,6 +157,7 @@ export class FocusBudgetDatabase extends Dexie {
   commitments!: Table<Commitment, string>;
   reminders!: Table<Reminder, string>;
   exchangeRates!: Table<ExchangeRateCache, string>;
+  monthBalances!: Table<MonthBalanceAnchor, string>;
 
   constructor() {
     super('FocusBudgetDB');
@@ -172,6 +174,14 @@ export class FocusBudgetDatabase extends Dexie {
       commitments: 'id, type, isCompleted, deletedAt',
       reminders: 'id, title, dueDate, status, deletedAt',
       exchangeRates: 'id, fetchedAt',
+    });
+    this.version(3).stores({
+      transactions: 'id, date, type, categoryId, commitmentId, reminderId, deletedAt, createdAt',
+      categories: 'id, type, sortOrder',
+      commitments: 'id, type, isCompleted, deletedAt',
+      reminders: 'id, title, dueDate, status, deletedAt',
+      exchangeRates: 'id, fetchedAt',
+      monthBalances: 'month, updatedAt',
     });
   }
 }

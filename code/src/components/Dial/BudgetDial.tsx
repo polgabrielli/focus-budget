@@ -2,6 +2,7 @@ import React, { useState, useMemo, useEffect } from 'react';
 import { useBudget } from '../../context/BudgetContext';
 import { CategoryIcon } from '../Common/CategoryIcon';
 import { convertAmount } from '../../services/currencyService';
+import { BalanceCarryoverModal } from './BalanceCarryoverModal';
 import {
   ArrowDownRight,
   ArrowUpRight,
@@ -11,6 +12,7 @@ import {
   Activity,
   Award,
   Calendar,
+  Scale,
 } from 'lucide-react';
 
 type VisualMode = 'ring' | 'pace' | 'chips';
@@ -18,6 +20,7 @@ type VisualMode = 'ring' | 'pace' | 'chips';
 export const BudgetDial: React.FC = () => {
   const {
     currentTotals,
+    currentCarryover,
     categoryTotals,
     categories,
     allTransactionsForMonth,
@@ -30,6 +33,12 @@ export const BudgetDial: React.FC = () => {
 
   const [visualMode, setVisualMode] = useState<VisualMode>('ring');
   const [inspectedCatId, setInspectedCatId] = useState<string | null>(null);
+  const [isCarryoverModalOpen, setIsCarryoverModalOpen] = useState(false);
+
+  const hasCarryover = currentCarryover.source !== 'none';
+  const displayedMainBalance = hasCarryover
+    ? currentTotals.availableBalance
+    : currentTotals.balance;
 
   // Reset inspected category when switching between Gastos/Ingresos or changing month
   useEffect(() => {
@@ -120,10 +129,16 @@ export const BudgetDial: React.FC = () => {
     const currentDay = isCurrentMonth ? now.getDate() : daysInMonth;
     const elapsedPct = Math.min(100, Math.max(1, Math.round((currentDay / daysInMonth) * 100)));
 
-    const hasIncome = currentTotals.income > 0;
-    const spentPct = hasIncome
-      ? Math.round((currentTotals.expense / currentTotals.income) * 100)
-      : 0;
+    const availableBudget = hasCarryover
+      ? currentTotals.income + currentTotals.openingBalance
+      : currentTotals.income;
+    const hasIncome = currentTotals.income > 0 || (hasCarryover && availableBudget > 0);
+    const spentPct =
+      availableBudget > 0
+        ? Math.round((currentTotals.expense / availableBudget) * 100)
+        : currentTotals.expense > 0 && hasIncome
+        ? 100
+        : 0;
 
     // Weekly breakdown (Sem 1: 1-7, Sem 2: 8-14, Sem 3: 15-21, Sem 4: 22+)
     const weeks = [
@@ -150,11 +165,12 @@ export const BudgetDial: React.FC = () => {
       daysInMonth,
       elapsedPct,
       hasIncome,
+      availableBudget,
       spentPct,
       weeks,
       maxWeekTotal,
     };
-  }, [selectedDate, currentTotals, allTransactionsForMonth, activeCurrency, fallbackRate]);
+  }, [selectedDate, currentTotals, allTransactionsForMonth, activeCurrency, fallbackRate, hasCarryover]);
 
   // VIEW 3 DATA: Top 5 Chips / Subcategories across the month
   const topChipsData = useMemo(() => {
@@ -364,17 +380,17 @@ export const BudgetDial: React.FC = () => {
               ) : (
                 <div className="absolute inset-4 flex flex-col items-center justify-center text-center pointer-events-none">
                   <span className="text-xs font-medium text-slate-400">
-                    Balance Mes
+                    {hasCarryover ? 'Disponible Real' : 'Balance Mes'}
                   </span>
 
                   <div className="flex items-baseline justify-center gap-1 mt-0.5 tabular-nums">
                     <span className="text-sm font-semibold text-slate-400">{currencySymbol}</span>
                     <span
                       className={`text-2xl font-extrabold tracking-tight ${
-                        currentTotals.balance >= 0 ? 'text-slate-100' : 'text-rose-400'
+                        displayedMainBalance >= 0 ? 'text-slate-100' : 'text-rose-400'
                       }`}
                     >
-                      {formatAmount(currentTotals.balance)}
+                      {formatAmount(displayedMainBalance)}
                     </span>
                   </div>
 
@@ -393,6 +409,31 @@ export const BudgetDial: React.FC = () => {
                 </div>
               )}
             </div>
+
+            {/* Opening Balance / Carryover Pill Trigger */}
+            <button
+              type="button"
+              onClick={() => setIsCarryoverModalOpen(true)}
+              className={`mt-1 mb-1.5 px-3 py-1.5 min-h-[32px] rounded-xl text-[11px] font-semibold border flex items-center gap-1.5 transition-colors active-press tabular-nums ${
+                hasCarryover
+                  ? currentTotals.openingBalance < 0
+                    ? 'bg-rose-500/10 text-rose-200 border-rose-500/30 hover:bg-rose-500/20'
+                    : 'bg-emerald-500/10 text-emerald-200 border-emerald-500/30 hover:bg-emerald-500/20'
+                  : 'bg-background/60 text-slate-400 border-surfaceBorder hover:text-slate-200'
+              }`}
+              title="Ajustar saldo inicial del mes o calibrar con tu cuenta bancaria"
+            >
+              <Scale className="w-3.5 h-3.5 shrink-0 opacity-80" />
+              {hasCarryover ? (
+                <span>
+                  {currentCarryover.source === 'auto' ? 'Arrastre auto: ' : 'Arrastre: '}
+                  {currentTotals.openingBalance < 0 ? '-' : '+'}
+                  {currencySymbol} {formatAmount(Math.abs(currentTotals.openingBalance))}
+                </span>
+              ) : (
+                <span>Saldo inicial / Calibrar cuenta</span>
+              )}
+            </button>
 
             {/* Interactive Visual Legend Pills (Tap to inspect slice without guessing colors) */}
             {segments.length > 0 && (
@@ -475,10 +516,17 @@ export const BudgetDial: React.FC = () => {
                 </div>
               </div>
 
-              {/* Bar 2: Income Consumed */}
+              {/* Bar 2: Income / Available Budget Consumed */}
               <div className="flex flex-col gap-1">
                 <div className="flex justify-between text-[11px] text-slate-400 tabular-nums">
-                  <span>Ingresos consumidos ({currencySymbol} {formatCompact(currentTotals.expense)})</span>
+                  <span>
+                    {hasCarryover ? 'Disponible consumido' : 'Ingresos consumidos'} ({currencySymbol}{' '}
+                    {formatCompact(currentTotals.expense)}
+                    {hasCarryover && paceData.availableBudget > 0
+                      ? ` / ${currencySymbol}${formatCompact(paceData.availableBudget)}`
+                      : ''}
+                    )
+                  </span>
                   <span className="font-semibold text-slate-200">
                     {paceData.hasIncome ? `${paceData.spentPct}%` : '—'}
                   </span>
@@ -652,6 +700,11 @@ export const BudgetDial: React.FC = () => {
           </button>
         </div>
       </div>
+
+      {/* Balance Carryover & Calibration Modal */}
+      {isCarryoverModalOpen && (
+        <BalanceCarryoverModal onClose={() => setIsCarryoverModalOpen(false)} />
+      )}
     </section>
   );
 };
