@@ -32,9 +32,9 @@ export default {
         },
       },
       animation: {
-        fadeIn: 'fadeIn 0.18s cubic-bezier(0.22, 1, 0.36, 1) forwards',
-        slideUp: 'slideUp 0.22s cubic-bezier(0.22, 1, 0.36, 1) forwards',
-        sheetUp: 'sheetUp 0.24s cubic-bezier(0.22, 1, 0.36, 1) forwards',
+        fadeIn: 'fadeIn 0.18s cubic-bezier(0.22, 1, 0.36, 1)',
+        slideUp: 'slideUp 0.22s cubic-bezier(0.22, 1, 0.36, 1)',
+        sheetUp: 'sheetUp 0.24s cubic-bezier(0.22, 1, 0.36, 1)',
       },
     },
   },

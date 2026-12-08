@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import { createPortal } from 'react-dom';
 import { X, Scale, RotateCcw, Sparkles, Check } from 'lucide-react';
 import { useBudget } from '../../context/BudgetContext';
 import {
@@ -140,7 +141,7 @@ export const BalanceCarryoverModal: React.FC<BalanceCarryoverModalProps> = ({ on
     }
   };
 
-  return (
+  const modalContent = (
     <div
       role="dialog"
       aria-modal="true"
@@ -398,4 +399,7 @@ export const BalanceCarryoverModal: React.FC<BalanceCarryoverModalProps> = ({ on
       </div>
     </div>
   );
+
+  if (typeof document === 'undefined') return modalContent;
+  return createPortal(modalContent, document.body);
 };

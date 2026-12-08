@@ -1,4 +1,4 @@
-const CACHE_NAME = 'focus-budget-v5';
+const CACHE_NAME = 'focus-budget-v6';
 const ASSETS_TO_CACHE = [
   './',
   './index.html',

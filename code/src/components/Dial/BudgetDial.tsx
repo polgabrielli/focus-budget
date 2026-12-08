@@ -49,11 +49,19 @@ export const BudgetDial: React.FC = () => {
   const fallbackRate = exchangeRate?.venta || 1400;
 
   const formatAmount = (val: number) => {
+    const abs = Math.abs(val);
     return new Intl.NumberFormat('es-AR', {
-      maximumFractionDigits: 2,
+      maximumFractionDigits: abs >= 1000 ? 0 : 2,
       minimumFractionDigits: 0,
     }).format(val);
   };
+
+  const mainBalanceFontClass =
+    Math.abs(displayedMainBalance) >= 1_000_000
+      ? 'text-lg'
+      : Math.abs(displayedMainBalance) >= 100_000
+      ? 'text-xl'
+      : 'text-2xl';
 
   const formatCompact = (val: number) => {
     if (val >= 1_000_000) {
@@ -383,10 +391,10 @@ export const BudgetDial: React.FC = () => {
                     {hasCarryover ? 'Disponible Real' : 'Balance Mes'}
                   </span>
 
-                  <div className="flex items-baseline justify-center gap-1 mt-0.5 tabular-nums">
-                    <span className="text-sm font-semibold text-slate-400">{currencySymbol}</span>
+                  <div className="flex items-baseline justify-center gap-1 mt-0.5 tabular-nums max-w-[140px]">
+                    <span className="text-xs font-semibold text-slate-400 shrink-0">{currencySymbol}</span>
                     <span
-                      className={`text-2xl font-extrabold tracking-tight ${
+                      className={`${mainBalanceFontClass} font-extrabold tracking-tight truncate ${
                         displayedMainBalance >= 0 ? 'text-slate-100' : 'text-rose-400'
                       }`}
                     >
@@ -395,14 +403,14 @@ export const BudgetDial: React.FC = () => {
                   </div>
 
                   {/* Income vs Expense summary */}
-                  <div className="flex items-center gap-2.5 mt-2 px-2.5 py-1 rounded-lg bg-background/80 border border-surfaceBorder/80 text-xs tabular-nums">
-                    <div className="flex items-center gap-0.5 text-emerald-400 font-semibold" title="Ingresos del mes">
-                      <ArrowUpRight className="w-3.5 h-3.5 shrink-0" />
+                  <div className="flex items-center gap-1.5 mt-1.5 px-2 py-0.5 rounded-lg bg-background/85 border border-surfaceBorder/80 text-[10px] tabular-nums max-w-[164px]">
+                    <div className="flex items-center gap-0.5 text-emerald-400 font-semibold truncate" title="Ingresos del mes">
+                      <ArrowUpRight className="w-3 h-3 shrink-0" />
                       <span>{formatAmount(currentTotals.income)}</span>
                     </div>
-                    <span className="text-slate-600">•</span>
-                    <div className="flex items-center gap-0.5 text-rose-400 font-semibold" title="Gastos del mes">
-                      <ArrowDownRight className="w-3.5 h-3.5 shrink-0" />
+                    <span className="text-slate-600 shrink-0">•</span>
+                    <div className="flex items-center gap-0.5 text-rose-400 font-semibold truncate" title="Gastos del mes">
+                      <ArrowDownRight className="w-3 h-3 shrink-0" />
                       <span>{formatAmount(currentTotals.expense)}</span>
                     </div>
                   </div>
