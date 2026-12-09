@@ -1,7 +1,7 @@
 import React, { useState, useMemo } from 'react';
 import { useBudget } from '../../context/BudgetContext';
 import { CategoryIcon } from '../Common/CategoryIcon';
-import { Trash2, ChevronDown, ChevronRight, Pencil, Clock, ArrowRight } from 'lucide-react';
+import { ChevronDown, ChevronRight, Pencil, Clock, ArrowRight } from 'lucide-react';
 import { type Transaction } from '../../types';
 import { convertAmount } from '../../services/currencyService';
 
@@ -10,7 +10,6 @@ export const RecentTransactionsList: React.FC = () => {
     transactions,
     allTransactionsForMonth,
     categories,
-    deleteTransaction,
     updateTransaction,
     openKeypad,
     selectedDate,
@@ -409,11 +408,11 @@ export const RecentTransactionsList: React.FC = () => {
                           return (
                             <div
                               key={tx.id}
-                              className="px-3.5 py-2.5 flex items-center justify-between gap-2 hover:bg-surface/60 transition-colors"
+                              className="px-3.5 py-2.5 flex items-center justify-between gap-2.5 hover:bg-surface/60 transition-colors"
                             >
-                              <div className="flex flex-col min-w-0 gap-0.5">
+                              <div className="flex flex-col min-w-0 flex-1 gap-0.5">
                                 <div className="flex items-center gap-2 flex-wrap">
-                                  <span className="text-xs text-slate-400 tabular-nums">
+                                  <span className="text-xs text-slate-400 tabular-nums shrink-0">
                                     {tx.date}
                                   </span>
                                   {tx.subTag && (
@@ -435,7 +434,7 @@ export const RecentTransactionsList: React.FC = () => {
                                 </div>
                               </div>
 
-                              <div className="flex items-center gap-1.5 shrink-0">
+                              <div className="flex items-center gap-1 shrink-0">
                                 <span
                                   className={`text-sm font-bold font-mono tabular-nums mr-1 ${
                                     isIncome ? 'text-emerald-400' : 'text-slate-100'
@@ -452,16 +451,6 @@ export const RecentTransactionsList: React.FC = () => {
                                   aria-label="Editar registro"
                                 >
                                   <Pencil className="w-3.5 h-3.5" />
-                                </button>
-
-                                <button
-                                  type="button"
-                                  onClick={() => deleteTransaction(tx.id)}
-                                  className="p-2 min-w-[36px] min-h-[36px] flex items-center justify-center text-slate-400 hover:text-rose-400 rounded-lg transition-colors active-press"
-                                  title="Eliminar registro"
-                                  aria-label="Eliminar registro"
-                                >
-                                  <Trash2 className="w-3.5 h-3.5" />
                                 </button>
                               </div>
                             </div>
@@ -487,7 +476,7 @@ export const RecentTransactionsList: React.FC = () => {
                 key={tx.id}
                 className="bg-surface border border-surfaceBorder rounded-2xl p-3 flex items-center justify-between gap-3 hover:border-slate-600 transition-colors"
               >
-                <div className="flex items-center gap-3 min-w-0">
+                <div className="flex items-center gap-3 min-w-0 flex-1">
                   <div
                     className="w-10 h-10 rounded-xl flex items-center justify-center shrink-0"
                     style={{
@@ -498,8 +487,8 @@ export const RecentTransactionsList: React.FC = () => {
                     <CategoryIcon name={cat?.icon || 'HelpCircle'} className="w-4 h-4" />
                   </div>
 
-                  <div className="flex flex-col min-w-0 gap-0.5">
-                    <div className="flex items-center gap-1.5 truncate">
+                  <div className="flex flex-col min-w-0 flex-1 gap-0.5">
+                    <div className="flex items-center gap-1.5 min-w-0">
                       <span className="text-sm font-semibold text-white truncate">
                         {cat?.name || 'Otro'}
                       </span>
@@ -516,11 +505,11 @@ export const RecentTransactionsList: React.FC = () => {
                       )}
                     </div>
 
-                    <div className="flex items-center gap-2 text-xs text-slate-400">
-                      <span className="tabular-nums">{tx.date}</span>
+                    <div className="flex items-center gap-2 text-xs text-slate-400 min-w-0">
+                      <span className="tabular-nums shrink-0">{tx.date}</span>
                       {tx.note && (
                         <>
-                          <span>•</span>
+                          <span className="shrink-0">•</span>
                           <span className="truncate text-slate-300">"{tx.note}"</span>
                         </>
                       )}
@@ -528,7 +517,7 @@ export const RecentTransactionsList: React.FC = () => {
                   </div>
                 </div>
 
-                <div className="flex items-center gap-1.5 shrink-0">
+                <div className="flex items-center gap-1 shrink-0">
                   <span
                     className={`text-sm font-bold font-mono tabular-nums mr-1 ${
                       isIncome ? 'text-emerald-400' : 'text-slate-100'
@@ -545,16 +534,6 @@ export const RecentTransactionsList: React.FC = () => {
                     aria-label="Editar registro"
                   >
                     <Pencil className="w-3.5 h-3.5" />
-                  </button>
-
-                  <button
-                    type="button"
-                    onClick={() => deleteTransaction(tx.id)}
-                    className="p-2 min-w-[36px] min-h-[36px] flex items-center justify-center text-slate-400 hover:text-rose-400 rounded-lg transition-colors active-press"
-                    title="Eliminar registro"
-                    aria-label="Eliminar registro"
-                  >
-                    <Trash2 className="w-3.5 h-3.5" />
                   </button>
                 </div>
               </div>

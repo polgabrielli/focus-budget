@@ -37,7 +37,7 @@ describe('BudgetDial Component', () => {
     await db.categories.clear();
   });
 
-  it('renders initial balance 0 with expense/income toggles', () => {
+  it('renders initial balance 0 without the Gastos/Ingresos switch inside the chart card', () => {
     render(
       <BudgetProvider>
         <BudgetDial />
@@ -45,8 +45,8 @@ describe('BudgetDial Component', () => {
     );
 
     expect(screen.getByText('Balance Mes')).toBeInTheDocument();
-    expect(screen.getByText('Gastos (-)')).toBeInTheDocument();
-    expect(screen.getByText('Ingresos (+)')).toBeInTheDocument();
+    expect(screen.queryByText('Gastos (-)')).not.toBeInTheDocument();
+    expect(screen.queryByText('Ingresos (+)')).not.toBeInTheDocument();
   });
 
   it('updates Net Balance, Income (+), and Expenses (-) accurately', async () => {
@@ -64,22 +64,6 @@ describe('BudgetDial Component', () => {
       expect(screen.getByText('50.000')).toBeInTheDocument();
       expect(screen.getByText('15.000')).toBeInTheDocument();
     });
-  });
-
-  it('toggles transaction mode when clicking Gastos / Ingresos', () => {
-    render(
-      <BudgetProvider>
-        <BudgetDial />
-      </BudgetProvider>
-    );
-
-    const expenseBtn = screen.getByText('Gastos (-)').closest('button');
-    const incomeBtn = screen.getByText('Ingresos (+)').closest('button');
-
-    expect(expenseBtn?.className).toContain('bg-rose-500/20');
-
-    fireEvent.click(incomeBtn!);
-    expect(incomeBtn?.className).toContain('bg-emerald-500/20');
   });
 
   it('switches between the 3 visual modes: Anillo, Ritmo, and Top Chips', async () => {

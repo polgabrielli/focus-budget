@@ -2,6 +2,7 @@ import React from 'react';
 import { describe, it, expect, beforeEach } from 'vitest';
 import { render, screen, fireEvent, waitFor } from '@testing-library/react';
 import { RecentTransactionsList } from '../Transactions/RecentTransactionsList';
+import { KeypadBottomSheet } from '../Keypad/NumericKeypad';
 import { BudgetProvider, useBudget } from '../../context/BudgetContext';
 import { db } from '../../db/db';
 
@@ -23,6 +24,7 @@ const TestListWrapper: React.FC = () => {
         Agregar Movimiento
       </button>
       <RecentTransactionsList />
+      <KeypadBottomSheet />
     </div>
   );
 };
@@ -60,7 +62,7 @@ describe('RecentTransactionsList Component', () => {
     });
   });
 
-  it('removes transaction when clicking the delete button', async () => {
+  it('does not render a delete button in the list and removes transaction from inside the edit modal', async () => {
     render(
       <BudgetProvider>
         <TestListWrapper />
@@ -73,10 +75,23 @@ describe('RecentTransactionsList Component', () => {
       expect(screen.getByText('Hija')).toBeInTheDocument();
     });
 
-    const deleteBtn = screen.getByTitle('Eliminar registro');
-    fireEvent.click(deleteBtn);
+    // Delete button should not exist in the historical list row
+    expect(screen.queryByTitle('Eliminar registro')).not.toBeInTheDocument();
+
+    // Open edit modal
+    const editBtn = screen.getByTitle('Editar registro');
+    fireEvent.click(editBtn);
+
+    // Delete button should now be visible inside the edit modal
+    await waitFor(() => {
+      expect(screen.getByRole('dialog', { name: 'Editar movimiento' })).toBeInTheDocument();
+      expect(screen.getByTitle('Eliminar registro')).toBeInTheDocument();
+    });
+
+    fireEvent.click(screen.getByTitle('Eliminar registro'));
 
     await waitFor(() => {
+      expect(screen.queryByRole('dialog', { name: 'Editar movimiento' })).not.toBeInTheDocument();
       expect(screen.queryByText('Hija')).not.toBeInTheDocument();
       expect(screen.getByText(/No hay registros/i)).toBeInTheDocument();
     });

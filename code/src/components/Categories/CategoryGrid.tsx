@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Settings2 } from 'lucide-react';
+import { Settings2, Plus, Minus } from 'lucide-react';
 import { useBudget } from '../../context/BudgetContext';
 import { CategoryIcon } from '../Common/CategoryIcon';
 import confetti from 'canvas-confetti';
@@ -32,6 +32,7 @@ export const CategoryGrid: React.FC<CategoryGridProps> = ({
     activeCategories,
     addTransaction,
     transactionType,
+    setTransactionType,
     categoryTotals,
     activeCurrency,
     openKeypad,
@@ -118,7 +119,44 @@ export const CategoryGrid: React.FC<CategoryGridProps> = ({
   };
 
   return (
-    <section className="w-full max-w-md mx-auto px-4 my-2.5">
+    <section className="w-full max-w-md mx-auto px-4 mt-3.5 mb-2.5">
+      {/* Transaction Type Switch (Gastos / Ingresos) positioned outside the main chart module */}
+      {!onSelectCategory && (
+        <div
+          role="group"
+          aria-label="Tipo de movimiento"
+          className="w-full grid grid-cols-2 gap-1.5 p-1 bg-surface border border-surfaceBorder rounded-2xl mb-3"
+        >
+          <button
+            type="button"
+            aria-pressed={transactionType === 'expense'}
+            onClick={() => setTransactionType('expense')}
+            className={`flex items-center justify-center gap-2 py-2.5 px-4 min-h-[42px] rounded-xl text-xs font-semibold transition-colors active-press ${
+              transactionType === 'expense'
+                ? 'bg-rose-500/20 text-rose-200 border border-rose-500/40 shadow-sm'
+                : 'bg-transparent text-slate-400 border border-transparent hover:text-slate-200 hover:bg-surfaceElevated/60'
+            }`}
+          >
+            <Minus className="w-4 h-4 shrink-0" />
+            <span>Gastos (-)</span>
+          </button>
+
+          <button
+            type="button"
+            aria-pressed={transactionType === 'income'}
+            onClick={() => setTransactionType('income')}
+            className={`flex items-center justify-center gap-2 py-2.5 px-4 min-h-[42px] rounded-xl text-xs font-semibold transition-colors active-press ${
+              transactionType === 'income'
+                ? 'bg-emerald-500/20 text-emerald-200 border border-emerald-500/40 shadow-sm'
+                : 'bg-transparent text-slate-400 border border-transparent hover:text-slate-200 hover:bg-surfaceElevated/60'
+            }`}
+          >
+            <Plus className="w-4 h-4 shrink-0" />
+            <span>Ingresos (+)</span>
+          </button>
+        </div>
+      )}
+
       {/* Header row */}
       <div className="flex items-center justify-between mb-2 px-0.5 gap-2">
         <div className="flex items-center gap-2">

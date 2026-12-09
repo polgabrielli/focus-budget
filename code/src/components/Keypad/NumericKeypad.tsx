@@ -1,5 +1,5 @@
 import React, { useEffect, useState, useCallback, useMemo } from 'react';
-import { Delete, FileText, X, Check, RefreshCw, Plus } from 'lucide-react';
+import { Delete, FileText, X, Check, RefreshCw, Plus, Trash2 } from 'lucide-react';
 import { useBudget } from '../../context/BudgetContext';
 import { CategoryIcon } from '../Common/CategoryIcon';
 import { type CurrencyCode, type UsdRateType } from '../../types';
@@ -256,6 +256,7 @@ export const KeypadBottomSheet: React.FC = () => {
     allTransactionsForMonth,
     addTransaction,
     updateTransaction,
+    deleteTransaction,
     addSubTagToCategory,
     payReminder,
     selectedDate,
@@ -331,7 +332,14 @@ export const KeypadBottomSheet: React.FC = () => {
     return () => window.removeEventListener('keydown', onEsc);
   }, [keypadDraft.isOpen, closeKeypad]);
 
-  const currentCategory = categories.find((c) => c.id === selectedCatId) || activeCategories[0];
+  const selectableCategories = useMemo(() => {
+    if (keypadDraft.editingTransaction) {
+      return categories.filter((c) => c.type === keypadDraft.editingTransaction!.type);
+    }
+    return activeCategories;
+  }, [keypadDraft.editingTransaction, categories, activeCategories]);
+
+  const currentCategory = categories.find((c) => c.id === selectedCatId) || selectableCategories[0];
 
   // Sort sub-tags (chips) by frequency of use in current month so most-used chips appear first
   const sortedSubTags = useMemo(() => {
@@ -441,6 +449,12 @@ export const KeypadBottomSheet: React.FC = () => {
       // Ignore
     }
 
+    closeKeypad();
+  };
+
+  const handleDeleteTransaction = async () => {
+    if (!keypadDraft.editingTransaction) return;
+    await deleteTransaction(keypadDraft.editingTransaction.id);
     closeKeypad();
   };
 
@@ -585,7 +599,7 @@ export const KeypadBottomSheet: React.FC = () => {
         {/* Category switcher pills (when adding or editing) */}
         {!keypadDraft.reminderToPay && (
           <div className="flex gap-1.5 overflow-x-auto pb-0.5 scrollbar-none">
-            {activeCategories.map((cat) => {
+            {selectableCategories.map((cat) => {
               const isSelected = currentCategory?.id === cat.id;
               return (
                 <button
@@ -690,26 +704,41 @@ export const KeypadBottomSheet: React.FC = () => {
           onSubmit={handleConfirm}
         />
 
-        {/* Primary Confirm CTA */}
-        <button
-          type="button"
-          onClick={handleConfirm}
-          disabled={parsedAmount <= 0}
-          className={`w-full py-3.5 min-h-[48px] rounded-2xl font-bold text-sm flex items-center justify-center gap-2 transition-colors active-press ${
-            parsedAmount > 0
-              ? 'bg-indigo-600 hover:bg-indigo-500 text-white shadow-lg shadow-indigo-950/50'
-              : 'bg-surfaceHighlight text-slate-500 cursor-not-allowed'
-          }`}
-        >
-          <Check className="w-4 h-4 stroke-[2.5]" />
-          <span>
-            {keypadDraft.editingTransaction
-              ? 'Guardar cambios'
-              : keypadDraft.reminderToPay
-              ? `Confirmar pago (${keypadDraft.reminderToPay.currency === 'ARS' ? '$' : 'US$'} ${parsedAmount.toLocaleString('es-AR')})`
-              : `Guardar ${symbol} ${parsedAmount.toLocaleString('es-AR')} en ${currentCategory?.name || 'Categoría'}`}
-          </span>
-        </button>
+        {/* Primary Confirm CTA (+ Delete action when editing) */}
+        <div className="flex items-center gap-2">
+          {keypadDraft.editingTransaction && (
+            <button
+              type="button"
+              onClick={handleDeleteTransaction}
+              title="Eliminar registro"
+              aria-label="Eliminar registro"
+              className="px-4 py-3.5 min-h-[48px] rounded-2xl font-bold text-sm flex items-center justify-center gap-1.5 bg-rose-500/15 hover:bg-rose-500/25 text-rose-300 border border-rose-500/35 transition-colors active-press shrink-0"
+            >
+              <Trash2 className="w-4 h-4" />
+              <span>Eliminar</span>
+            </button>
+          )}
+
+          <button
+            type="button"
+            onClick={handleConfirm}
+            disabled={parsedAmount <= 0}
+            className={`flex-1 py-3.5 min-h-[48px] rounded-2xl font-bold text-sm flex items-center justify-center gap-2 transition-colors active-press ${
+              parsedAmount > 0
+                ? 'bg-indigo-600 hover:bg-indigo-500 text-white shadow-lg shadow-indigo-950/50'
+                : 'bg-surfaceHighlight text-slate-500 cursor-not-allowed'
+            }`}
+          >
+            <Check className="w-4 h-4 stroke-[2.5]" />
+            <span>
+              {keypadDraft.editingTransaction
+                ? 'Guardar cambios'
+                : keypadDraft.reminderToPay
+                ? `Confirmar pago (${keypadDraft.reminderToPay.currency === 'ARS' ? '$' : 'US$'} ${parsedAmount.toLocaleString('es-AR')})`
+                : `Guardar ${symbol} ${parsedAmount.toLocaleString('es-AR')} en ${currentCategory?.name || 'Categoría'}`}
+            </span>
+          </button>
+        </div>
       </div>
     </div>
   );

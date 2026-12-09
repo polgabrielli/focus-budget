@@ -6,8 +6,6 @@ import { BalanceCarryoverModal } from './BalanceCarryoverModal';
 import {
   ArrowDownRight,
   ArrowUpRight,
-  Plus,
-  Minus,
   PieChart,
   Activity,
   Award,
@@ -28,7 +26,6 @@ export const BudgetDial: React.FC = () => {
     selectedDate,
     exchangeRate,
     transactionType,
-    setTransactionType,
   } = useBudget();
 
   const [visualMode, setVisualMode] = useState<VisualMode>('ring');
@@ -678,35 +675,6 @@ export const BudgetDial: React.FC = () => {
             )}
           </div>
         )}
-
-        {/* Mode Selector & Quick Entry Trigger */}
-        <div className="w-full grid grid-cols-2 gap-2 mt-3 pt-3 border-t border-surfaceBorder/70">
-          <button
-            type="button"
-            onClick={() => setTransactionType('expense')}
-            className={`flex items-center justify-center gap-2 py-2.5 px-4 min-h-[42px] rounded-xl text-xs font-semibold transition-colors active-press ${
-              transactionType === 'expense'
-                ? 'bg-rose-500/20 text-rose-200 border border-rose-500/40'
-                : 'bg-background/60 text-slate-400 border border-surfaceBorder hover:text-slate-200'
-            }`}
-          >
-            <Minus className="w-4 h-4 shrink-0" />
-            <span>Gastos (-)</span>
-          </button>
-
-          <button
-            type="button"
-            onClick={() => setTransactionType('income')}
-            className={`flex items-center justify-center gap-2 py-2.5 px-4 min-h-[42px] rounded-xl text-xs font-semibold transition-colors active-press ${
-              transactionType === 'income'
-                ? 'bg-emerald-500/20 text-emerald-200 border border-emerald-500/40'
-                : 'bg-background/60 text-slate-400 border border-surfaceBorder hover:text-slate-200'
-            }`}
-          >
-            <Plus className="w-4 h-4 shrink-0" />
-            <span>Ingresos (+)</span>
-          </button>
-        </div>
       </div>
 
       {/* Balance Carryover & Calibration Modal */}

@@ -94,6 +94,26 @@ describe('CategoryGrid Component (2-Touch Rule & Anti-Parálisis)', () => {
     });
   });
 
+  it('toggles between Gastos (-) and Ingresos (+) and updates visible categories', async () => {
+    render(<CategoryGridWrapper initialAmount="0" />);
+
+    const expenseBtn = screen.getByText('Gastos (-)').closest('button');
+    const incomeBtn = screen.getByText('Ingresos (+)').closest('button');
+
+    expect(expenseBtn).toBeInTheDocument();
+    expect(incomeBtn).toBeInTheDocument();
+    expect(expenseBtn?.className).toContain('bg-rose-500/20');
+    expect(screen.getByText('Categorías de Gasto')).toBeInTheDocument();
+
+    fireEvent.click(incomeBtn!);
+
+    await waitFor(() => {
+      expect(incomeBtn?.className).toContain('bg-emerald-500/20');
+      expect(screen.getByText('Categorías de Ingreso')).toBeInTheDocument();
+      expect(screen.getByText('Freelance / Ventas')).toBeInTheDocument();
+    });
+  });
+
   it('expands sub-tags for "Hija" and saves with chosen subTag', async () => {
     render(<CategoryGridWrapper initialAmount="15000" />);
 
