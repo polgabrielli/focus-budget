@@ -6,6 +6,8 @@ import {
   type Reminder, 
   type ExchangeRateCache,
   type MonthBalanceAnchor,
+  type SyncPeerRecord,
+  type SyncMetaEntry,
 } from '../types';
 
 export const INITIAL_CATEGORIES: Category[] = [
@@ -158,6 +160,8 @@ export class FocusBudgetDatabase extends Dexie {
   reminders!: Table<Reminder, string>;
   exchangeRates!: Table<ExchangeRateCache, string>;
   monthBalances!: Table<MonthBalanceAnchor, string>;
+  syncPeers!: Table<SyncPeerRecord, string>;
+  syncMeta!: Table<SyncMetaEntry, string>;
 
   constructor() {
     super('FocusBudgetDB');
@@ -183,6 +187,33 @@ export class FocusBudgetDatabase extends Dexie {
       exchangeRates: 'id, fetchedAt',
       monthBalances: 'month, updatedAt',
     });
+    this.version(4)
+      .stores({
+        transactions: 'id, date, type, categoryId, commitmentId, reminderId, updatedAt, deletedAt, createdAt',
+        categories: 'id, type, sortOrder, updatedAt, deletedAt',
+        commitments: 'id, type, isCompleted, updatedAt, deletedAt',
+        reminders: 'id, title, dueDate, status, updatedAt, deletedAt, calendarEventId',
+        exchangeRates: 'id, fetchedAt',
+        monthBalances: 'month, updatedAt, deletedAt',
+        syncPeers: 'deviceId, pairedAt, lastSyncAt',
+        syncMeta: 'key',
+      })
+      .upgrade(async (tx) => {
+        const now = new Date().toISOString();
+        await tx
+          .table('categories')
+          .toCollection()
+          .modify((cat: Category) => {
+            if (!cat.updatedAt) cat.updatedAt = now;
+            if (cat.deletedAt === undefined) cat.deletedAt = null;
+          });
+        await tx
+          .table('monthBalances')
+          .toCollection()
+          .modify((mb: MonthBalanceAnchor) => {
+            if (mb.deletedAt === undefined) mb.deletedAt = null;
+          });
+      });
   }
 }
 
@@ -197,9 +228,12 @@ const LEGACY_CATEGORY_NAMES: Record<string, string> = {
 
 // Inicializador y migrador inteligente de categorías predeterminadas
 export async function seedCategories(): Promise<void> {
+  const SEED_EPOCH = '1970-01-01T00:00:00.000Z';
   const count = await db.categories.count();
   if (count === 0) {
-    await db.categories.bulkAdd(INITIAL_CATEGORIES);
+    await db.categories.bulkAdd(
+      INITIAL_CATEGORIES.map((c) => ({ ...c, updatedAt: SEED_EPOCH, deletedAt: null }))
+    );
     return;
   }
 
@@ -208,7 +242,7 @@ export async function seedCategories(): Promise<void> {
   for (const defCat of INITIAL_CATEGORIES) {
     const existing = await db.categories.get(defCat.id);
     if (!existing) {
-      await db.categories.add(defCat);
+      await db.categories.add({ ...defCat, updatedAt: SEED_EPOCH, deletedAt: null });
       continue;
     }
 
@@ -229,6 +263,8 @@ export async function seedCategories(): Promise<void> {
             ? defCat.subTags
             : existing.subTags,
         sortOrder: defCat.sortOrder,
+        updatedAt: existing.updatedAt || SEED_EPOCH,
+        deletedAt: existing.deletedAt ?? null,
       });
     }
   }

@@ -28,6 +28,8 @@ export interface Category {
   subTags?: string[];
   isSystem: boolean;
   sortOrder: number;
+  updatedAt?: string; // ISO
+  deletedAt?: string | null; // Soft-delete tombstone for sync
 }
 
 export type CommitmentType = 'debt' | 'credit'; // 'debt' = Debo (pasivo), 'credit' = Me deben (activo)
@@ -45,6 +47,9 @@ export interface Commitment {
   dueDate?: string | null; // YYYY-MM-DD
   notes?: string;
   isCompleted: boolean;
+  calendarEventId?: string | null;
+  calendarEtag?: string | null;
+  calendarSyncedAt?: string | null;
   createdAt: string;
   updatedAt: string;
   deletedAt?: string | null;
@@ -67,6 +72,9 @@ export interface Reminder {
   notes?: string; // Optional reference (client number, payment link, alias)
   status: ReminderStatus;
   paidDate?: string | null;
+  calendarEventId?: string | null;
+  calendarEtag?: string | null;
+  calendarSyncedAt?: string | null;
   createdAt: string;
   updatedAt: string;
   deletedAt?: string | null;
@@ -87,6 +95,7 @@ export interface MonthBalanceAnchor {
   mode: MonthBalanceMode;
   note?: string;
   updatedAt: string; // ISO
+  deletedAt?: string | null; // Soft-delete tombstone for sync
 }
 
 export type UsdRateType = 'oficial' | 'mep' | 'blue';
@@ -122,4 +131,134 @@ export interface CategorySummary {
   totalAmount: number;
   count: number;
   percentage: number;
+}
+
+// --- E2EE LAN Sync & Desktop Types ---
+
+export interface SyncPayloadDelta {
+  schemaVersion: 4;
+  deviceId: string;
+  generatedAt: string; // ISO
+  since: string | null; // ISO cursor or null for full sync
+  transactions: Transaction[];
+  categories: Category[];
+  commitments: Commitment[];
+  reminders: Reminder[];
+  monthBalances: MonthBalanceAnchor[];
+}
+
+export interface SyncMergeStats {
+  added: number;
+  updated: number;
+  deleted: number;
+  conflictsResolved: number;
+}
+
+export interface SyncEncryptedEnvelope {
+  v: 1;
+  deviceId: string;
+  sessionId?: string;
+  timestamp: number; // Epoch ms
+  nonce: string; // base64url(16 bytes)
+  iv: string; // base64url(12 bytes)
+  aad: string; // base64url(utf8)
+  ciphertext: string; // base64url(AES-256-GCM output)
+}
+
+export interface PairingQrPayload {
+  v: 1;
+  pairingId: string;
+  desktopId: string;
+  desktopName: string;
+  urls: string[]; // e.g. ['https://192.168.1.50:47821', 'https://my-pc.local:47821']
+  pairingSecret: string; // base64url(32 bytes)
+  desktopPubKey: string; // base64url(raw P-256 pubkey)
+  caFingerprint: string; // SHA-256 hex of personal local Root CA
+  expiresAt: number; // Epoch ms
+}
+
+export interface SyncPeerRecord {
+  deviceId: string; // Desktop's deviceId (on mobile) or Mobile's deviceId (on desktop)
+  deviceName: string;
+  urls: string[];
+  caFingerprint: string;
+  sasCode: string;
+  pairedAt: string; // ISO
+  lastSyncAt: string | null; // ISO
+  /** Non-extractable WebCrypto keys stored directly via IndexedDB structured clone */
+  authKey?: CryptoKey;
+  masterBitsKey?: CryptoKey; // HKDF base key (extractable: false)
+}
+
+export interface SyncMetaEntry {
+  key: string;
+  value: string;
+  updatedAt: string;
+}
+
+export interface GoogleCalendarStatus {
+  configured: boolean;
+  connected: boolean;
+  calendarId: string | null;
+  calendarName: string;
+  includeCommitments: boolean;
+  lastSyncedAt: string | null;
+  lastError: string | null;
+}
+
+export interface DesktopPrefs {
+  lanServerMode: 'always' | 'on_demand';
+  minimizeToTray: boolean;
+  startWithWindows: boolean;
+  includeCommitmentsInCalendar: boolean;
+  autoLockMinutes: number; // 0 = disabled
+}
+
+export interface PairedDeviceSummary {
+  deviceId: string;
+  deviceName: string;
+  sasCode: string;
+  status: 'pending_confirmation' | 'active';
+  pairedAt: string;
+  lastSyncAt: string | null;
+}
+
+export interface DesktopServerStatus {
+  running: boolean;
+  port: number;
+  urls: string[];
+  caFingerprint: string;
+  desktopId: string;
+  desktopName: string;
+  caWizardActive: boolean;
+  caWizardUrl: string | null;
+  caWizardExpiresAt: number | null;
+}
+
+export interface PairingSessionInfo {
+  pairingId: string;
+  qrPayload: PairingQrPayload;
+  qrDataUrl: string;
+  expiresAt: number;
+  pendingDevice: {
+    deviceId: string;
+    deviceName: string;
+    sasCode: string;
+  } | null;
+}
+
+export interface PendingDestructiveSync {
+  requestId: string;
+  deviceId: string;
+  deviceName: string;
+  proposedDeletions: number;
+  totalLocalRecords: number;
+  deletionRatio: number;
+  receivedAt: string;
+}
+
+export interface DesktopLockState {
+  hasPin: boolean;
+  locked: boolean;
+  autoLockMinutes: number;
 }

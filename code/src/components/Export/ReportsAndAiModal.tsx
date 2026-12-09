@@ -10,6 +10,7 @@ import {
 } from '../../services/exportService';
 import { buildLocalAiPrompt } from '../../services/aiPromptService';
 import { CsvImportPanel } from './CsvImportPanel';
+import { SyncPanel } from '../Sync/SyncPanel';
 import { db } from '../../db/db';
 import { type Transaction } from '../../types';
 import {
@@ -52,9 +53,6 @@ export const ReportsAndAiModal: React.FC<ReportsAndAiModalProps> = ({ onClose })
   const [filterScope, setFilterScope] = useState<'month' | 'hija' | 'all'>('month');
   const [allHistoricalTxs, setAllHistoricalTxs] = useState<Transaction[]>(allTransactionsForMonth);
   const [copiedPrompt, setCopiedPrompt] = useState(false);
-  const [pcServerIp, setPcServerIp] = useState(
-    () => localStorage.getItem('fb_pc_server_ip') || 'http://localhost:8000'
-  );
   const [syncStatus, setSyncStatus] = useState<string | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
@@ -163,34 +161,6 @@ export const ReportsAndAiModal: React.FC<ReportsAndAiModalProps> = ({ onClose })
 
   const MAX_BACKUP_FILE_BYTES = 10 * 1024 * 1024; // 10 MB
 
-  // Validates that sync URL points strictly to localhost or a private RFC1918 LAN address
-  const validateLocalSyncUrl = (rawUrl: string): string => {
-    let parsedUrl: URL;
-    try {
-      parsedUrl = new URL(rawUrl.trim());
-    } catch {
-      throw new Error('La dirección ingresada no es una URL válida (ej: http://192.168.1.50:8000).');
-    }
-
-    if (parsedUrl.protocol !== 'http:' && parsedUrl.protocol !== 'https:') {
-      throw new Error('El protocolo debe ser http:// o https://');
-    }
-
-    const host = parsedUrl.hostname.toLowerCase();
-    const isLocalhost = host === 'localhost' || host === '127.0.0.1' || host === '[::1]' || host.endsWith('.local');
-    const is192 = /^192\.168\.\d{1,3}\.\d{1,3}$/.test(host);
-    const is10 = /^10\.\d{1,3}\.\d{1,3}\.\d{1,3}$/.test(host);
-    const is172 = /^172\.(1[6-9]|2\d|3[0-1])\.\d{1,3}\.\d{1,3}$/.test(host);
-
-    if (!isLocalhost && !is192 && !is10 && !is172) {
-      throw new Error(
-        'Por seguridad, la sincronización Wi-Fi solo permite direcciones de tu red local (localhost o IP privada 192.168.x.x / 10.x.x.x).'
-      );
-    }
-
-    return parsedUrl.origin;
-  };
-
   // Backup Restore from Local JSON File
   const handleImportBackupFile = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
@@ -209,70 +179,6 @@ export const ReportsAndAiModal: React.FC<ReportsAndAiModalProps> = ({ onClose })
       setSyncStatus(`Error al leer el archivo de respaldo: ${msg}`);
     } finally {
       if (fileInputRef.current) fileInputRef.current.value = '';
-    }
-  };
-
-  // Push Backup to PC
-  const handleSyncToPc = async () => {
-    setSyncStatus('Conectando con el servidor en tu PC...');
-    try {
-      const safeOrigin = validateLocalSyncUrl(pcServerIp);
-      localStorage.setItem('fb_pc_server_ip', safeOrigin);
-
-      const allTxs = await db.transactions.toArray();
-      const allCats = await db.categories.toArray();
-      const allComms = await db.commitments.toArray();
-      const allRems = await db.reminders.toArray();
-      const allMonthBalances = await db.monthBalances.toArray();
-
-      const payload = {
-        app: 'FocusBudget',
-        timestamp: new Date().toISOString(),
-        transactions: allTxs,
-        categories: allCats,
-        commitments: allComms,
-        reminders: allRems,
-        monthBalances: allMonthBalances,
-      };
-
-      const res = await fetch(`${safeOrigin}/api/backup`, {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          'X-Focus-Budget-Client': 'FocusBudget-PWA',
-        },
-        body: JSON.stringify(payload),
-      });
-
-      if (!res.ok) throw new Error(`HTTP ${res.status}`);
-      const data = await res.json();
-      setSyncStatus(`Copia sincronizada exitosamente en tu PC (${data.filename})`);
-    } catch (err: unknown) {
-      const msg = err instanceof Error ? err.message : String(err);
-      setSyncStatus(
-        `Error al conectar con la PC: ${msg}. Verificá que sync_server.py esté ejecutándose.`
-      );
-    }
-  };
-
-  // Pull Latest Backup from PC
-  const handleRestoreFromPc = async () => {
-    setSyncStatus('Descargando última copia desde tu PC...');
-    try {
-      const safeOrigin = validateLocalSyncUrl(pcServerIp);
-      localStorage.setItem('fb_pc_server_ip', safeOrigin);
-      const res = await fetch(`${safeOrigin}/api/backup/latest`, {
-        headers: {
-          'X-Focus-Budget-Client': 'FocusBudget-PWA',
-        },
-      });
-      if (!res.ok) throw new Error(`HTTP ${res.status}`);
-      const data = await res.json();
-      await restoreBackup(data);
-      setSyncStatus('Datos restaurados exitosamente desde tu PC.');
-    } catch (err: unknown) {
-      const msg = err instanceof Error ? err.message : String(err);
-      setSyncStatus(`No se pudo restaurar desde la PC: ${msg}`);
     }
   };
 
@@ -557,61 +463,17 @@ export const ReportsAndAiModal: React.FC<ReportsAndAiModalProps> = ({ onClose })
               </div>
             </div>
 
-            {/* Sync with PC over local Wi-Fi */}
-            <div className="bg-surfaceElevated border border-surfaceBorder rounded-2xl p-3.5 flex flex-col gap-2.5">
-              <div className="flex items-center gap-2">
-                <Wifi className="w-4 h-4 text-indigo-400" />
-                <span className="text-xs font-bold text-white">
-                  Sincronización Local Wi-Fi con PC
-                </span>
+            {/* Secure QR E2EE LAN Sync with Windows Desktop */}
+            <SyncPanel />
+
+            {syncStatus && (
+              <div
+                role="status"
+                className="p-2.5 bg-background border border-surfaceBorder rounded-xl text-xs text-slate-200 font-mono"
+              >
+                {syncStatus}
               </div>
-              <p className="text-xs text-slate-400">
-                Enviá o restaurá tus datos en tu red local ejecutando{' '}
-                <code className="text-indigo-300">sync_server.py</code> en tu PC.
-              </p>
-
-              <div className="flex flex-col gap-1.5">
-                <label className="text-xs text-slate-400 font-medium">
-                  IP o URL de tu PC:
-                </label>
-                <input
-                  type="text"
-                  value={pcServerIp}
-                  onChange={(e) => setPcServerIp(e.target.value)}
-                  placeholder="http://192.168.1.50:8000"
-                  className="w-full bg-background border border-surfaceBorder rounded-xl px-3.5 py-2 min-h-[40px] text-xs text-white font-mono focus:outline-none focus:border-indigo-500"
-                />
-              </div>
-
-              <div className="grid grid-cols-2 gap-2 pt-1">
-                <button
-                  type="button"
-                  onClick={handleSyncToPc}
-                  className="py-2.5 px-3 min-h-[42px] bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-bold rounded-xl flex items-center justify-center gap-1.5 active-press transition-colors"
-                >
-                  <Upload className="w-3.5 h-3.5" />
-                  <span>Enviar Copia a mi PC</span>
-                </button>
-
-                <button
-                  type="button"
-                  onClick={handleRestoreFromPc}
-                  className="py-2.5 px-3 min-h-[42px] bg-surfaceHighlight hover:bg-slate-700 text-slate-200 text-xs font-bold rounded-xl border border-surfaceBorder flex items-center justify-center gap-1.5 active-press transition-colors"
-                >
-                  <Download className="w-3.5 h-3.5 text-indigo-400" />
-                  <span>Traer de mi PC</span>
-                </button>
-              </div>
-
-              {syncStatus && (
-                <div
-                  role="status"
-                  className="p-2.5 bg-background border border-surfaceBorder rounded-xl text-xs text-slate-200 font-mono"
-                >
-                  {syncStatus}
-                </div>
-              )}
-            </div>
+            )}
           </div>
         )}
       </div>
