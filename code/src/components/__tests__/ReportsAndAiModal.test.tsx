@@ -53,7 +53,7 @@ describe('ReportsAndAiModal Component (Fase 4)', () => {
     });
   });
 
-  it('allows switching to Wi-Fi Sync tab and blocks external non-LAN URLs for security', async () => {
+  it('allows switching to Wi-Fi Sync tab and shows E2EE QR pairing panel rejecting public/non-LAN QR payloads', async () => {
     render(
       <BudgetProvider>
         <ReportsAndAiModal onClose={vi.fn()} />
@@ -63,16 +63,29 @@ describe('ReportsAndAiModal Component (Fase 4)', () => {
     // Switch to Wi-Fi Sync tab
     fireEvent.click(screen.getByRole('button', { name: /Wi-Fi Sync/i }));
 
-    expect(screen.getByText(/Sincronización Local Wi-Fi con PC/i)).toBeInTheDocument();
-    const urlInput = screen.getByPlaceholderText(/192\.168/i);
-    expect(urlInput).toBeInTheDocument();
+    expect(screen.getByText(/Sincronización Segura Wi-Fi \(QR E2EE\)/i)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: /Escanear QR de mi PC/i }));
 
-    // Attempt to sync to a public external domain (should be blocked before network fetch)
-    fireEvent.change(urlInput, { target: { value: 'https://evil-external-site.com' } });
-    fireEvent.click(screen.getByRole('button', { name: /Enviar Copia a mi PC/i }));
+    // In jsdom without camera, scanner falls back cleanly to manual QR code paste
+    const textarea = await screen.findByPlaceholderText(/focusbudget:\/\/pair/i);
+    const maliciousQr = JSON.stringify({
+      v: 1,
+      pairingId: 'p1',
+      desktopId: 'd1',
+      desktopName: 'Attacker',
+      urls: ['https://evil-external-site.com:47821'],
+      pairingSecret: 'secret',
+      desktopPubKey: 'pub',
+      caFingerprint: 'AA:BB',
+      expiresAt: Date.now() + 60_000,
+    });
+    fireEvent.change(textarea, { target: { value: maliciousQr } });
+    fireEvent.click(screen.getByRole('button', { name: /^Vincular$/i }));
 
     await waitFor(() => {
-      expect(screen.getByRole('status')).toHaveTextContent(/solo permite direcciones de tu red local/i);
+      expect(screen.getByRole('status')).toHaveTextContent(
+        /no contiene direcciones HTTPS válidas de tu red local/i
+      );
     });
   });
 

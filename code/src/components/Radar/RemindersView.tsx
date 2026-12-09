@@ -16,6 +16,7 @@ import {
 import { convertAmount } from '../../services/currencyService';
 import { CategoryIcon } from '../Common/CategoryIcon';
 import { NewReminderModal } from './NewReminderModal';
+import { CalendarSyncPanel } from './CalendarSyncPanel';
 import { type Reminder, type Transaction } from '../../types';
 import {
   Clock,
@@ -222,6 +223,9 @@ export const RemindersView: React.FC = () => {
           </div>
         </div>
       </div>
+
+      {/* Google Calendar Direct Bidirectional Sync (Desktop) / Status (Mobile) */}
+      <CalendarSyncPanel />
 
       {/* Proactive Notifications & Calendar Sync Card (Anti-Olvido) */}
       <div className="bg-surface border border-surfaceBorder rounded-2xl p-3.5 flex flex-col gap-3">

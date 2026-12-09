@@ -386,7 +386,10 @@ export const BudgetProvider: React.FC<{ children: React.ReactNode }> = ({ childr
   }, []);
 
   const reloadCategoriesFromDb = useCallback(async () => {
-    const allCats = await db.categories.orderBy('sortOrder').toArray();
+    const allCats = await db.categories
+      .orderBy('sortOrder')
+      .filter((c) => !c.deletedAt)
+      .toArray();
     setCategories(allCats);
   }, []);
 
@@ -395,7 +398,11 @@ export const BudgetProvider: React.FC<{ children: React.ReactNode }> = ({ childr
       id: string,
       updates: Partial<Pick<Category, 'name' | 'icon' | 'color' | 'subTags' | 'description'>>
     ) => {
-      await db.categories.update(id, updates);
+      await db.categories.update(id, {
+        ...updates,
+        updatedAt: new Date().toISOString(),
+        deletedAt: null,
+      });
       await reloadCategoriesFromDb();
     },
     [reloadCategoriesFromDb]
@@ -411,6 +418,8 @@ export const BudgetProvider: React.FC<{ children: React.ReactNode }> = ({ childr
       if (currentTags.some((t) => t.toLowerCase() === trimmed.toLowerCase())) return;
       await db.categories.update(categoryId, {
         subTags: [...currentTags, trimmed],
+        updatedAt: new Date().toISOString(),
+        deletedAt: null,
       });
       await reloadCategoriesFromDb();
     },
@@ -423,6 +432,8 @@ export const BudgetProvider: React.FC<{ children: React.ReactNode }> = ({ childr
       if (!existing || !existing.subTags) return;
       await db.categories.update(categoryId, {
         subTags: existing.subTags.filter((t) => t !== tagToRemove),
+        updatedAt: new Date().toISOString(),
+        deletedAt: null,
       });
       await reloadCategoriesFromDb();
     },
@@ -430,8 +441,11 @@ export const BudgetProvider: React.FC<{ children: React.ReactNode }> = ({ childr
   );
 
   const resetCategoriesToDefault = useCallback(async () => {
+    const nowIso = new Date().toISOString();
     await db.categories.clear();
-    await db.categories.bulkAdd(INITIAL_CATEGORIES);
+    await db.categories.bulkAdd(
+      INITIAL_CATEGORIES.map((c) => ({ ...c, updatedAt: nowIso, deletedAt: null }))
+    );
     await reloadCategoriesFromDb();
   }, [reloadCategoriesFromDb]);
 
@@ -570,7 +584,9 @@ export const BudgetProvider: React.FC<{ children: React.ReactNode }> = ({ childr
         .toArray();
       setReminders(remItems);
 
-      const balanceAnchors = await db.monthBalances.toArray();
+      const balanceAnchors = await db.monthBalances
+        .filter((b) => !b.deletedAt)
+        .toArray();
       setMonthBalances(balanceAnchors);
 
       // Only query earlier transactions when an anchor strictly precedes currentMonth (for automatic carryover)
@@ -1257,16 +1273,25 @@ export const BudgetProvider: React.FC<{ children: React.ReactNode }> = ({ childr
       mode: params.mode || 'manual',
       note: params.note ? params.note.trim().slice(0, 200) : '',
       updatedAt: new Date().toISOString(),
+      deletedAt: null,
     };
 
     await db.monthBalances.put(anchor);
     await refreshData();
   };
 
-  // Remove manual/calibrated anchor for a month so it falls back to automatic carryover (or 0)
+  // Remove manual/calibrated anchor for a month via soft-delete tombstone so sync propagates removal
   const clearMonthOpeningBalance = async (month?: string) => {
     const targetMonth = month || selectedDate.substring(0, 7);
-    await db.monthBalances.delete(targetMonth);
+    const existing = await db.monthBalances.get(targetMonth);
+    if (existing) {
+      const nowIso = new Date().toISOString();
+      await db.monthBalances.put({
+        ...existing,
+        updatedAt: nowIso,
+        deletedAt: nowIso,
+      });
+    }
     await refreshData();
   };
 
