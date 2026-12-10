@@ -150,6 +150,7 @@ export const QrScanner: React.FC<QrScannerProps> = ({ onScan, onCancel }) => {
   const [cameraError, setCameraError] = useState<string | null>(null);
   const [scanHint, setScanHint] = useState<string | null>(null);
   const [cameraReady, setCameraReady] = useState(false);
+  const [scanDebug, setScanDebug] = useState<string>('');
   const [showManual, setShowManual] = useState(false);
   const [manualText, setManualText] = useState('');
   const [isDecodingPhoto, setIsDecodingPhoto] = useState(false);
@@ -195,34 +196,45 @@ export const QrScanner: React.FC<QrScannerProps> = ({ onScan, onCancel }) => {
         const vw = video.videoWidth;
         const vh = video.videoHeight;
 
-        // 1. Hardware-accelerated BarcodeDetector when available (Android Chrome, Edge, etc.)
+        // 1. Hardware-accelerated BarcodeDetector when available (guarded by 400ms timeout)
         if (nativeDetector) {
           try {
-            const barcodes = await nativeDetector.detect(video);
+            const detectorRef = nativeDetector;
+            const barcodes = await Promise.race<DetectedBarcode[]>([
+              detectorRef.detect(video),
+              new Promise<DetectedBarcode[]>((_, reject) =>
+                setTimeout(() => reject(new Error('timeout')), 400)
+              ),
+            ]);
             const hit = barcodes.find((b) => Boolean(b.rawValue))?.rawValue;
             if (hit && active) {
               emitDecoded(hit);
               return;
             }
           } catch {
-            // Fall through to jsQR
+            // Disable native detector if it stalls/fails on this browser
+            nativeDetector = null;
           }
         }
 
         // 2. Multi-pass jsQR fallback (iOS Safari & all browsers):
-        //    Pass 0: Center square ROI matching the viewfinder (fast + avoids dark UI noise)
-        //    Pass 1: Center square ROI with contrast stretch (beats backlit monitor glare)
-        //    Pass 2: Full frame scaled down (catches off-center or close-up QR codes)
+        //    Pass 0: Full centered square (matches object-cover preview without clipping quiet zone)
+        //    Pass 1: Full centered square with contrast stretch (beats backlit LCD glare)
+        //    Pass 2: Full camera frame scaled down (handles off-center or distant framing)
         try {
           const pass = passCounter % 3;
           passCounter += 1;
 
+          if (passCounter === 1 || passCounter % 8 === 0) {
+            setScanDebug(`v2 · ${vw}×${vh} · ${passCounter}f · ${nativeDetector ? 'Nativo+jsQR' : 'jsQR'}`);
+          }
+
           let decoded: string | null = null;
           if (pass === 0 || pass === 1) {
-            const cropSize = Math.round(Math.min(vw, vh) * 0.84);
+            const cropSize = Math.min(vw, vh);
             const sx = Math.round((vw - cropSize) / 2);
             const sy = Math.round((vh - cropSize) / 2);
-            const target = Math.min(cropSize, 720);
+            const target = Math.min(cropSize, 800);
             decoded = decodeCanvasRegion(
               video,
               sx,
@@ -245,8 +257,11 @@ export const QrScanner: React.FC<QrScannerProps> = ({ onScan, onCancel }) => {
             emitDecoded(decoded);
             return;
           }
-        } catch {
-          // Ignore transient frame read errors
+        } catch (err: unknown) {
+          if (passCounter === 1) {
+            const msg = err instanceof Error ? err.message : String(err);
+            setScanDebug(`Error frame: ${msg}`);
+          }
         }
       }
 
@@ -335,6 +350,8 @@ export const QrScanner: React.FC<QrScannerProps> = ({ onScan, onCancel }) => {
 
       streamRef.current = stream;
       if (videoRef.current) {
+        videoRef.current.muted = true;
+        videoRef.current.setAttribute('playsinline', 'true');
         videoRef.current.srcObject = stream;
         try {
           await videoRef.current.play();
@@ -456,8 +473,8 @@ export const QrScanner: React.FC<QrScannerProps> = ({ onScan, onCancel }) => {
             </span>
           )}
           {cameraReady && (
-            <span className="pointer-events-none absolute bottom-2 left-1/2 -translate-x-1/2 text-[11px] font-medium text-slate-200 bg-black/70 px-2.5 py-1 rounded-full whitespace-nowrap">
-              Enfocá el QR entero con su borde blanco
+            <span className="pointer-events-none absolute bottom-2 left-1/2 -translate-x-1/2 text-[10px] font-medium text-slate-200 bg-black/75 px-2.5 py-1 rounded-full whitespace-nowrap font-mono">
+              {scanDebug || 'Enfocá el QR entero con su borde blanco'}
             </span>
           )}
         </div>

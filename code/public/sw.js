@@ -1,4 +1,4 @@
-const CACHE_NAME = 'focus-budget-v6';
+const CACHE_NAME = 'focus-budget-v7';
 const ASSETS_TO_CACHE = [
   './',
   './index.html',
@@ -37,6 +37,7 @@ self.addEventListener('fetch', (event) => {
   if (
     event.request.url.includes('dolarapi.com') ||
     event.request.url.includes('/api/backup') ||
+    event.request.url.includes('/api/v1/') ||
     event.request.url.includes('/health')
   ) {
     return;

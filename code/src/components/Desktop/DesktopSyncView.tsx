@@ -281,7 +281,7 @@ export const DesktopSyncView: React.FC = () => {
               ) : (
                 <>
                   <div className="flex items-center justify-between w-full text-xs">
-                    <span className="font-bold text-indigo-300">QR de uso único activo</span>
+                    <span className="font-bold text-indigo-300">QR compacto v2 (uso único)</span>
                     <span className="font-mono text-amber-300 tabular-nums">
                       Expira en {pairingSecondsLeft}s
                     </span>
@@ -293,7 +293,8 @@ export const DesktopSyncView: React.FC = () => {
                     style={{ imageRendering: 'pixelated' }}
                   />
                   <p className="text-[11px] text-slate-400">
-                    Abrí Focus Budget en tu iPhone → <strong>Datos e IA → Sync QR → Escanear QR</strong>.
+                    Escanealo <strong>dentro de Focus Budget</strong> en tu celular (no con la cámara común):{' '}
+                    <strong>Datos e IA → Wi-Fi Sync → Escanear QR</strong>.
                   </p>
                   <div className="flex gap-2 w-full">
                     <button

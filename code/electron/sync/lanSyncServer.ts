@@ -193,7 +193,7 @@ export class LanSyncServer {
     if (urls.length === 0) {
       urls.push(`https://127.0.0.1:${p}`);
     }
-    return urls;
+    return urls.slice(0, 4);
   }
 
   getStatus(): DesktopServerStatus {
