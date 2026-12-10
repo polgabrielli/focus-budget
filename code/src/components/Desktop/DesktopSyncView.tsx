@@ -281,30 +281,62 @@ export const DesktopSyncView: React.FC = () => {
               ) : (
                 <>
                   <div className="flex items-center justify-between w-full text-xs">
-                    <span className="font-bold text-indigo-300">QR compacto v2 (uso único)</span>
-                    <span className="font-mono text-amber-300 tabular-nums">
-                      Expira en {pairingSecondsLeft}s
+                    <span className="font-bold text-indigo-300">
+                      {pairingSecondsLeft > 0 ? 'QR compacto v3 (uso único)' : 'QR expirado'}
+                    </span>
+                    <span
+                      className={`font-mono tabular-nums ${
+                        pairingSecondsLeft > 0 ? 'text-amber-300' : 'text-rose-400 font-bold'
+                      }`}
+                    >
+                      {pairingSecondsLeft > 0 ? `Expira en ${pairingSecondsLeft}s` : 'Vencido'}
                     </span>
                   </div>
-                  <img
-                    src={pairing.qrDataUrl}
-                    alt="QR Vinculación Focus Budget"
-                    className="w-64 h-64 sm:w-72 sm:h-72 rounded-2xl bg-white p-3"
-                    style={{ imageRendering: 'pixelated' }}
-                  />
+                  <div className="relative">
+                    <img
+                      src={pairing.qrDataUrl}
+                      alt="QR Vinculación Focus Budget"
+                      className={`w-64 h-64 sm:w-72 sm:h-72 rounded-2xl bg-white p-3 transition-opacity ${
+                        pairingSecondsLeft === 0 ? 'opacity-25' : 'opacity-100'
+                      }`}
+                      style={{ imageRendering: 'pixelated' }}
+                    />
+                    {pairingSecondsLeft === 0 && (
+                      <div className="absolute inset-0 flex items-center justify-center">
+                        <button
+                          type="button"
+                          onClick={() => void handleStartPairing()}
+                          className="px-4 py-2.5 bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-bold rounded-xl shadow-lg"
+                        >
+                          Generar nuevo QR (120s)
+                        </button>
+                      </div>
+                    )}
+                  </div>
                   <p className="text-[11px] text-slate-400">
                     Escanealo <strong>dentro de Focus Budget</strong> en tu celular (no con la cámara común):{' '}
                     <strong>Datos e IA → Wi-Fi Sync → Escanear QR</strong>.
                   </p>
                   <div className="flex gap-2 w-full">
-                    <button
-                      type="button"
-                      onClick={() => void handleCopyPairingCode()}
-                      className="flex-1 py-2 bg-surfaceElevated hover:bg-surfaceHighlight text-slate-200 text-xs font-semibold rounded-xl border border-surfaceBorder flex items-center justify-center gap-1.5"
-                    >
-                      {copiedCode ? <Check className="w-3.5 h-3.5 text-emerald-400" /> : <Copy className="w-3.5 h-3.5" />}
-                      <span>{copiedCode ? 'Copiado (se borra en 60s)' : 'Copiar código manual'}</span>
-                    </button>
+                    {pairingSecondsLeft > 0 ? (
+                      <button
+                        type="button"
+                        onClick={() => void handleCopyPairingCode()}
+                        className="flex-1 py-2 bg-surfaceElevated hover:bg-surfaceHighlight text-slate-200 text-xs font-semibold rounded-xl border border-surfaceBorder flex items-center justify-center gap-1.5"
+                      >
+                        {copiedCode ? <Check className="w-3.5 h-3.5 text-emerald-400" /> : <Copy className="w-3.5 h-3.5" />}
+                        <span>{copiedCode ? 'Copiado (se borra en 60s)' : 'Copiar código manual'}</span>
+                      </button>
+                    ) : (
+                      <button
+                        type="button"
+                        onClick={() => void handleStartPairing()}
+                        className="flex-1 py-2 bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-bold rounded-xl flex items-center justify-center gap-1.5"
+                      >
+                        <QrCode className="w-3.5 h-3.5" />
+                        <span>Generar nuevo QR</span>
+                      </button>
+                    )}
                     <button
                       type="button"
                       onClick={() => void bridge.sync.cancelPairing()}

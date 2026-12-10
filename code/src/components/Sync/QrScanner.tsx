@@ -1,5 +1,13 @@
 import React, { useEffect, useRef, useState } from 'react';
 import jsQR from 'jsqr';
+import {
+  BinaryBitmap,
+  DecodeHintType,
+  GlobalHistogramBinarizer,
+  HybridBinarizer,
+  QRCodeReader,
+  RGBLuminanceSource,
+} from '@zxing/library';
 import { Camera, CameraOff, ClipboardPaste, ImagePlus, ShieldCheck, X } from 'lucide-react';
 
 interface QrScannerProps {
@@ -20,6 +28,11 @@ interface BarcodeDetectorCtor {
   getSupportedFormats?: () => Promise<string[]>;
 }
 
+const zxingReader = new QRCodeReader();
+const zxingHints = new Map<DecodeHintType, unknown>([
+  [DecodeHintType.TRY_HARDER, true],
+]);
+
 async function createNativeQrDetector(): Promise<BarcodeDetectorLike | null> {
   if (typeof window === 'undefined') return null;
   const ctor = (window as unknown as { BarcodeDetector?: BarcodeDetectorCtor }).BarcodeDetector;
@@ -36,36 +49,65 @@ async function createNativeQrDetector(): Promise<BarcodeDetectorLike | null> {
 }
 
 /**
- * Stretches pixel luminance in-place so washed-out backlit laptop monitors
- * produce high-contrast black/white modules for jsQR.
+ * Extracts grayscale luminance for ZXing's RGBLuminanceSource (1 byte/pixel).
  */
-function boostImageContrast(imageData: ImageData): ImageData {
-  const data = imageData.data;
-  let minLum = 255;
-  let maxLum = 0;
+function rgbaToLuminance(rgba: Uint8ClampedArray, width: number, height: number): Uint8ClampedArray {
+  const len = width * height;
+  const lum = new Uint8ClampedArray(len);
+  for (let i = 0, p = 0; i < len; i += 1, p += 4) {
+    lum[i] = (rgba[p] * 77 + rgba[p + 1] * 150 + rgba[p + 2] * 29) >> 8;
+  }
+  return lum;
+}
 
-  // Sample every 4th pixel for speed
-  for (let i = 0; i < data.length; i += 16) {
-    const lum = (data[i] * 77 + data[i + 1] * 150 + data[i + 2] * 29) >> 8;
-    if (lum < minLum) minLum = lum;
-    if (lum > maxLum) maxLum = lum;
+/**
+ * Decodes an RGBA buffer using Google ZXing (HybridBinarizer + optional GlobalHistogramBinarizer)
+ * followed by jsQR as a secondary fallback. ZXing's HybridBinarizer handles LCD glare,
+ * uneven monitor backlighting, perspective tilt, and moiré vastly better than jsQR alone.
+ */
+function decodeImageDataMultiEngine(
+  imageData: ImageData,
+  tryGlobalBinarizer: boolean
+): string | null {
+  const { data, width, height } = imageData;
+
+  // 1. ZXing HybridBinarizer (adaptive local thresholding — best for backlit screens)
+  const lum = rgbaToLuminance(data, width, height);
+  try {
+    const source = new RGBLuminanceSource(lum, width, height);
+    const hybridResult = zxingReader.decode(new BinaryBitmap(new HybridBinarizer(source)), zxingHints);
+    const txt = hybridResult?.getText();
+    if (txt) return txt;
+  } catch {
+    // Not found in HybridBinarizer
   }
 
-  const range = maxLum - minLum;
-  if (range < 12 || (minLum <= 15 && maxLum >= 240)) {
-    return imageData;
+  // 2. ZXing GlobalHistogramBinarizer (great for high-glare or slightly blurred photos)
+  if (tryGlobalBinarizer) {
+    try {
+      const source = new RGBLuminanceSource(lum, width, height);
+      const globalResult = zxingReader.decode(
+        new BinaryBitmap(new GlobalHistogramBinarizer(source)),
+        zxingHints
+      );
+      const txt = globalResult?.getText();
+      if (txt) return txt;
+    } catch {
+      // Not found in GlobalHistogramBinarizer
+    }
   }
 
-  const scale = 255 / range;
-  for (let i = 0; i < data.length; i += 4) {
-    const lum = (data[i] * 77 + data[i + 1] * 150 + data[i + 2] * 29) >> 8;
-    const stretched = Math.max(0, Math.min(255, Math.round((lum - minLum) * scale)));
-    data[i] = stretched;
-    data[i + 1] = stretched;
-    data[i + 2] = stretched;
-    data[i + 3] = 255;
+  // 3. jsQR fallback
+  try {
+    const decoded = jsQR(data, width, height, {
+      inversionAttempts: 'attemptBoth',
+    });
+    if (decoded?.data) return decoded.data;
+  } catch {
+    // Ignore jsQR errors
   }
-  return imageData;
+
+  return null;
 }
 
 function decodeCanvasRegion(
@@ -77,7 +119,7 @@ function decodeCanvasRegion(
   targetW: number,
   targetH: number,
   canvas: HTMLCanvasElement,
-  withContrastBoost: boolean
+  tryGlobalBinarizer: boolean
 ): string | null {
   canvas.width = targetW;
   canvas.height = targetH;
@@ -85,17 +127,17 @@ function decodeCanvasRegion(
   if (!ctx) return null;
 
   ctx.imageSmoothingEnabled = true;
+  ctx.imageSmoothingQuality = 'high';
   ctx.drawImage(source, sx, sy, sw, sh, 0, 0, targetW, targetH);
-  let imageData = ctx.getImageData(0, 0, targetW, targetH);
-  if (withContrastBoost) {
-    imageData = boostImageContrast(imageData);
-  }
-  const decoded = jsQR(imageData.data, targetW, targetH, {
-    inversionAttempts: 'attemptBoth',
-  });
-  return decoded?.data || null;
+  const imageData = ctx.getImageData(0, 0, targetW, targetH);
+  return decodeImageDataMultiEngine(imageData, tryGlobalBinarizer);
 }
 
+/**
+ * Decodes a static photo taken with the phone's native camera.
+ * Downscales smoothly across multiple resolutions (including smaller 440px/320px passes
+ * that naturally average out LCD monitor subpixel moiré patterns!) without slicing QR edges.
+ */
 async function decodeStaticImage(
   img: HTMLImageElement,
   canvas: HTMLCanvasElement
@@ -103,11 +145,14 @@ async function decodeStaticImage(
   const detector = await createNativeQrDetector();
   if (detector) {
     try {
-      const codes = await detector.detect(img);
+      const codes = await Promise.race<DetectedBarcode[]>([
+        detector.detect(img),
+        new Promise<DetectedBarcode[]>((_, reject) => setTimeout(() => reject(new Error('timeout')), 800)),
+      ]);
       const hit = codes.find((c) => Boolean(c.rawValue))?.rawValue;
       if (hit) return hit;
     } catch {
-      // Fallback to jsQR
+      // Fallback to ZXing + jsQR
     }
   }
 
@@ -115,28 +160,27 @@ async function decodeStaticImage(
   const nh = img.naturalHeight || img.height;
   if (!nw || !nh) return null;
 
-  // Try full frame at multiple resolutions + center square crop (normal & contrast-boosted)
-  const maxSides = [1200, 800];
+  // 1. Full image across multiple resolutions (smaller scales eliminate LCD moiré!)
+  const maxSides = [960, 640, 440, 320];
   for (const maxSide of maxSides) {
     const scale = Math.min(1, maxSide / Math.max(nw, nh));
     const tw = Math.max(1, Math.round(nw * scale));
     const th = Math.max(1, Math.round(nh * scale));
-    const full = decodeCanvasRegion(img, 0, 0, nw, nh, tw, th, canvas, false);
+    const full = decodeCanvasRegion(img, 0, 0, nw, nh, tw, th, canvas, true);
     if (full) return full;
-
-    const fullBoosted = decodeCanvasRegion(img, 0, 0, nw, nh, tw, th, canvas, true);
-    if (fullBoosted) return fullBoosted;
   }
 
-  const side = Math.round(Math.min(nw, nh) * 0.8);
-  const sx = Math.round((nw - side) / 2);
-  const sy = Math.round((nh - side) / 2);
-  const cropTarget = Math.min(side, 960);
+  // 2. Centered square crop (full min-side, preserving white quiet zone)
+  const fullSquare = Math.min(nw, nh);
+  const fsx = Math.round((nw - fullSquare) / 2);
+  const fsy = Math.round((nh - fullSquare) / 2);
+  for (const target of [640, 440]) {
+    const t = Math.min(fullSquare, target);
+    const hit = decodeCanvasRegion(img, fsx, fsy, fullSquare, fullSquare, t, t, canvas, true);
+    if (hit) return hit;
+  }
 
-  return (
-    decodeCanvasRegion(img, sx, sy, side, side, cropTarget, cropTarget, canvas, false) ||
-    decodeCanvasRegion(img, sx, sy, side, side, cropTarget, cropTarget, canvas, true)
-  );
+  return null;
 }
 
 export const QrScanner: React.FC<QrScannerProps> = ({ onScan, onCancel }) => {
@@ -212,29 +256,30 @@ export const QrScanner: React.FC<QrScannerProps> = ({ onScan, onCancel }) => {
               return;
             }
           } catch {
-            // Disable native detector if it stalls/fails on this browser
             nativeDetector = null;
           }
         }
 
-        // 2. Multi-pass jsQR fallback (iOS Safari & all browsers):
-        //    Pass 0: Full centered square (matches object-cover preview without clipping quiet zone)
-        //    Pass 1: Full centered square with contrast stretch (beats backlit LCD glare)
-        //    Pass 2: Full camera frame scaled down (handles off-center or distant framing)
+        // 2. Multi-pass ZXing (Hybrid + Global) + jsQR:
+        //    Pass 0: Full centered square at max 640px (matches preview without clipping quiet zone)
+        //    Pass 1: Full camera frame at max 800px (handles off-center framing)
+        //    Pass 2: Full centered square at max 420px (anti-moiré smooth downscale + GlobalBinarizer)
         try {
           const pass = passCounter % 3;
           passCounter += 1;
 
-          if (passCounter === 1 || passCounter % 8 === 0) {
-            setScanDebug(`v2 · ${vw}×${vh} · ${passCounter}f · ${nativeDetector ? 'Nativo+jsQR' : 'jsQR'}`);
+          if (passCounter === 1 || passCounter % 6 === 0) {
+            setScanDebug(
+              `v3 · ${vw}×${vh} · ${passCounter}f · ${nativeDetector ? 'Nativo+ZXing' : 'ZXing+jsQR'}`
+            );
           }
 
           let decoded: string | null = null;
-          if (pass === 0 || pass === 1) {
+          if (pass === 0 || pass === 2) {
             const cropSize = Math.min(vw, vh);
             const sx = Math.round((vw - cropSize) / 2);
             const sy = Math.round((vh - cropSize) / 2);
-            const target = Math.min(cropSize, 800);
+            const target = Math.min(cropSize, pass === 0 ? 640 : 420);
             decoded = decodeCanvasRegion(
               video,
               sx,
@@ -244,10 +289,10 @@ export const QrScanner: React.FC<QrScannerProps> = ({ onScan, onCancel }) => {
               target,
               target,
               canvas,
-              pass === 1
+              pass === 2
             );
           } else {
-            const scale = Math.min(1, 960 / Math.max(vw, vh));
+            const scale = Math.min(1, 800 / Math.max(vw, vh));
             const tw = Math.max(1, Math.round(vw * scale));
             const th = Math.max(1, Math.round(vh * scale));
             decoded = decodeCanvasRegion(video, 0, 0, vw, vh, tw, th, canvas, false);
@@ -336,7 +381,6 @@ export const QrScanner: React.FC<QrScannerProps> = ({ onScan, onCancel }) => {
         return;
       }
 
-      // Best-effort continuous autofocus for crisp close-up monitor scanning
       try {
         const videoTrack = stream.getVideoTracks()[0];
         if (videoTrack && typeof videoTrack.applyConstraints === 'function') {
@@ -407,7 +451,7 @@ export const QrScanner: React.FC<QrScannerProps> = ({ onScan, onCancel }) => {
         onScanRef.current(decoded);
       } else {
         setScanHint(
-          'No se detectó un código QR en la foto. Acercate un poco más asegurando que se vea el borde blanco completo del QR.'
+          'No se detectó un código QR en la foto. Probá bajar un poco el brillo de la pantalla o alejar unos 25 cm el celular.'
         );
       }
     } catch {
@@ -502,7 +546,7 @@ export const QrScanner: React.FC<QrScannerProps> = ({ onScan, onCancel }) => {
             value={manualText}
             onChange={(e) => setManualText(e.target.value)}
             rows={3}
-            placeholder="FB2:[...] o focusbudget://pair?d=..."
+            placeholder="FB3:[...] o focusbudget://pair?d=..."
             className="w-full bg-surfaceElevated border border-surfaceBorder rounded-xl p-2.5 text-xs text-white font-mono focus:outline-none focus:border-indigo-500"
           />
           <div className="flex gap-2">

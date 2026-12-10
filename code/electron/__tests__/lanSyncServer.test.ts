@@ -211,13 +211,20 @@ describe('Desktop Security: Vault + Name-Constrained CA + Hardened LanSyncServer
     });
     expect(pairRes.status).toBe(200);
 
-    const decryptedAck = await decryptJsonEnvelope<{ status: string; desktopId: string }>({
+    const decryptedAck = await decryptJsonEnvelope<{
+      status: string;
+      desktopId: string;
+      desktopPubKey?: string;
+      caFingerprint?: string;
+    }>({
       envelope: JSON.parse(pairRes.text) as SyncEncryptedEnvelope,
       aesKey: pairResKey,
       expectedEndpoint: '/api/v1/pair/complete',
       expectedNonce: pairReqEnv.nonce,
     });
     expect(decryptedAck.status).toBe('pending_confirmation');
+    expect(decryptedAck.desktopPubKey).toBe(qr.desktopPubKey);
+    expect(decryptedAck.caFingerprint).toBe(qr.caFingerprint);
 
     // Reusing the same QR MUST fail (single-use)
     const reuseRes = await httpsRequest({

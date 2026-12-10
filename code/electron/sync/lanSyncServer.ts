@@ -255,7 +255,7 @@ export class LanSyncServer {
   // --- QR Pairing Ceremony ---
 
   async startPairingSession(): Promise<PairingSessionInfo> {
-    const pairingId = crypto.randomUUID();
+    const pairingId = toBase64Url(randomBytes(12));
     const pairingSecret = toBase64Url(randomBytes(32));
     const desktopKeyPair = await generateEcdhKeyPair();
     const desktopPubKey = await exportEcdhPublicKey(desktopKeyPair.publicKey);
@@ -277,7 +277,7 @@ export class LanSyncServer {
     const qrDataUrl = await QRCode.toDataURL(qrString, {
       width: 512,
       margin: 4,
-      errorCorrectionLevel: 'L',
+      errorCorrectionLevel: 'M',
       color: {
         dark: '#000000',
         light: '#FFFFFF',
@@ -858,6 +858,8 @@ export class LanSyncServer {
       payload: {
         desktopId: this.desktopId,
         desktopName: this.desktopName,
+        desktopPubKey: session.qrPayload.desktopPubKey,
+        caFingerprint: this.tlsBundle.caFingerprint,
         status: 'pending_confirmation',
       },
       aesKey: pairResKey,

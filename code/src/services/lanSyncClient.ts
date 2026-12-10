@@ -134,16 +134,8 @@ export async function completeQrPairing(rawQrInput: string): Promise<PairingComp
 
   const mobileKeyPair = await generateEcdhKeyPair();
   const mobilePubKeyB64u = await exportEcdhPublicKey(mobileKeyPair.publicKey);
-  const desktopPubKey = await importEcdhPublicKey(qr.desktopPubKey);
 
   const { pairReqKey, pairResKey } = await derivePairingKeys(qr.pairingSecret, qr.pairingId);
-  const masterMaterial = await deriveMasterSyncMaterial({
-    localPrivateKey: mobileKeyPair.privateKey,
-    remotePublicKey: desktopPubKey,
-    pairingSecretB64u: qr.pairingSecret,
-    pairingId: qr.pairingId,
-    exportMasterRaw: false,
-  });
 
   const reqEnvelope = await encryptJsonEnvelope({
     payload: {
@@ -174,6 +166,8 @@ export async function completeQrPairing(rawQrInput: string): Promise<PairingComp
   const ack = await decryptJsonEnvelope<{
     desktopId: string;
     desktopName: string;
+    desktopPubKey?: string;
+    caFingerprint?: string;
     status: string;
   }>({
     envelope: resEnvelope,
@@ -182,15 +176,29 @@ export async function completeQrPairing(rawQrInput: string): Promise<PairingComp
     expectedNonce: reqEnvelope.nonce,
   });
 
-  if (ack.desktopId !== qr.desktopId) {
+  if (qr.desktopId && ack.desktopId !== qr.desktopId) {
     throw new Error('La identidad de la PC no coincide con el código QR.');
   }
 
+  const effectiveDesktopPubKey = qr.desktopPubKey || ack.desktopPubKey;
+  if (!effectiveDesktopPubKey) {
+    throw new Error('La PC no devolvió su clave pública ECDH. Actualizá Focus Budget Desktop.');
+  }
+
+  const desktopPubKey = await importEcdhPublicKey(effectiveDesktopPubKey);
+  const masterMaterial = await deriveMasterSyncMaterial({
+    localPrivateKey: mobileKeyPair.privateKey,
+    remotePublicKey: desktopPubKey,
+    pairingSecretB64u: qr.pairingSecret,
+    pairingId: qr.pairingId,
+    exportMasterRaw: false,
+  });
+
   const peer: SyncPeerRecord = {
-    deviceId: qr.desktopId,
-    deviceName: ack.desktopName || qr.desktopName,
+    deviceId: ack.desktopId || qr.desktopId,
+    deviceName: ack.desktopName || qr.desktopName || 'Windows PC',
     urls: qr.urls,
-    caFingerprint: qr.caFingerprint,
+    caFingerprint: ack.caFingerprint || qr.caFingerprint,
     sasCode: masterMaterial.sasCode,
     pairedAt: new Date().toISOString(),
     lastSyncAt: null,

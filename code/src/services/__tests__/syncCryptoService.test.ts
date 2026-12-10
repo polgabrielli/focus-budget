@@ -184,12 +184,27 @@ describe('syncCryptoService (E2EE + PFS + QR validation)', () => {
     });
 
     const parsed = parsePairingQrString(qrString);
-    // Compact v2 format stays short enough for low-density QR scanning
-    expect(qrString.startsWith('FB2:')).toBe(true);
-    expect(qrString.length).toBeLessThan(420);
-    expect(parsed.caFingerprint).toBe('AB:CD:EF');
+    // Ultra-compact v3 format stays under 180 chars (QR Version 6-7 with Level M)
+    expect(qrString.startsWith('FB3:')).toBe(true);
+    expect(qrString.length).toBeLessThan(180);
     // Public URL silently stripped, private LAN HTTPS URL retained
     expect(parsed.urls).toEqual(['https://192.168.1.50:47821']);
+
+    // v2 FB2 format remains backwards-compatible
+    const fb2Str = `FB2:${JSON.stringify([
+      2,
+      'fb2-p1',
+      'd1',
+      'Windows PC',
+      ['https://192.168.1.50:47821'],
+      toBase64Url(randomBytes(32)),
+      toBase64Url(randomBytes(65)),
+      toBase64Url(new Uint8Array([0xab, 0xcd, 0xef])),
+      Math.floor((Date.now() + 60_000) / 1000),
+    ])}`;
+    const parsedV2 = parsePairingQrString(fb2Str);
+    expect(parsedV2.pairingId).toBe('fb2-p1');
+    expect(parsedV2.caFingerprint).toBe('AB:CD:EF');
 
     // Legacy v1 focusbudget://pair?d=... format remains backwards-compatible
     const legacyPayload = {

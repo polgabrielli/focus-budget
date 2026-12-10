@@ -476,19 +476,6 @@ export function isAllowedLanHttpsUrl(rawUrl: string): boolean {
   }
 }
 
-function encodeCompactFingerprint(fp: string): string {
-  const clean = fp.trim();
-  if (/^[0-9a-fA-F]{2}(:[0-9a-fA-F]{2})*$/.test(clean)) {
-    const parts = clean.split(':');
-    const bytes = new Uint8Array(parts.length);
-    for (let i = 0; i < parts.length; i += 1) {
-      bytes[i] = parseInt(parts[i], 16);
-    }
-    return toBase64Url(bytes);
-  }
-  return `=${clean}`;
-}
-
 function decodeCompactFingerprint(encoded: string): string {
   if (encoded.startsWith('=')) {
     return encoded.slice(1);
@@ -500,26 +487,71 @@ function decodeCompactFingerprint(encoded: string): string {
 }
 
 /**
- * Compact v2 pairing QR encoding (~360 chars -> QR Version 11 instead of Version 22)
- * so mobile cameras and jsQR can decode it reliably and rapidly from a monitor screen.
+ * Ultra-compact v3 pairing QR encoding (~110–145 chars -> QR Version 6–7, 41x41–45x45 modules
+ * with Level M error correction). Desktop identity, pubkey, and CA fingerprint are returned
+ * inside the pairResKey AES-256-GCM authenticated handshake response (zero security loss).
  */
 export function encodePairingQrString(payload: PairingQrPayload): string {
   const compact = [
-    2,
     payload.pairingId,
-    payload.desktopId,
-    payload.desktopName.slice(0, 64),
-    payload.urls,
     payload.pairingSecret,
-    payload.desktopPubKey,
-    encodeCompactFingerprint(payload.caFingerprint),
+    payload.urls,
     Math.floor(payload.expiresAt / 1000),
   ];
-  return `FB2:${JSON.stringify(compact)}`;
+  return `FB3:${JSON.stringify(compact)}`;
 }
 
 export function parsePairingQrString(rawInput: string): PairingQrPayload {
   const trimmed = rawInput.trim();
+
+  // Ultra-compact v3 format: FB3:[pairingId, pairingSecret, urls, expiresSec]
+  if (trimmed.startsWith('FB3:')) {
+    let arr: unknown;
+    try {
+      arr = JSON.parse(trimmed.slice(4));
+    } catch {
+      throw new Error('El código QR escaneado no corresponde a Focus Budget.');
+    }
+
+    if (!Array.isArray(arr) || arr.length < 4) {
+      throw new Error('Formato de QR inválido.');
+    }
+
+    const [pairingId, pairingSecret, rawUrls, expiresSec] = arr;
+
+    const urls = Array.isArray(rawUrls)
+      ? rawUrls.filter((u): u is string => typeof u === 'string' && isAllowedLanHttpsUrl(u))
+      : [];
+
+    if (urls.length === 0) {
+      throw new Error('El QR no contiene direcciones HTTPS válidas de tu red local.');
+    }
+
+    if (
+      typeof pairingId !== 'string' ||
+      typeof pairingSecret !== 'string' ||
+      typeof expiresSec !== 'number'
+    ) {
+      throw new Error('Faltan campos de seguridad obligatorios en el código QR.');
+    }
+
+    const expiresAt = expiresSec * 1000;
+    if (Date.now() > expiresAt) {
+      throw new Error('El código QR expiró (validez 120s). Generá uno nuevo en tu PC.');
+    }
+
+    return {
+      v: 1,
+      pairingId,
+      desktopId: '',
+      desktopName: '',
+      urls,
+      pairingSecret,
+      desktopPubKey: '',
+      caFingerprint: '',
+      expiresAt,
+    };
+  }
 
   // Compact v2 format: FB2:[2, pairingId, desktopId, desktopName, urls, pairingSecret, desktopPubKey, fp, expiresSec]
   if (trimmed.startsWith('FB2:')) {
