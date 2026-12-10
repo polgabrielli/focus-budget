@@ -1,8 +1,11 @@
 import React, { useState, useEffect } from 'react';
 import { useBudget } from '../../context/BudgetContext';
 import { type CurrencyCode, type RecurrenceInterval, type Reminder } from '../../types';
-import { RECURRENCE_LABELS } from '../../services/calendarService';
-import { X, Plus, Check, Clock, Calendar, Repeat, Sparkles } from 'lucide-react';
+import {
+  RECURRENCE_LABELS,
+  getNextUpcomingRecurringDueDate,
+} from '../../services/calendarService';
+import { X, Plus, Check, CheckCheck, Clock, Calendar, Repeat, Sparkles } from 'lucide-react';
 
 interface NewReminderModalProps {
   reminderToEdit?: Reminder | null;
@@ -21,8 +24,15 @@ export const NewReminderModal: React.FC<NewReminderModalProps> = ({
   reminderToEdit = null,
   onClose,
 }) => {
-  const { addReminder, updateReminder, categories, activeCurrency, selectedDate, exchangeRate } =
-    useBudget();
+  const {
+    addReminder,
+    updateReminder,
+    markReminderAlreadyPaid,
+    categories,
+    activeCurrency,
+    selectedDate,
+    exchangeRate,
+  } = useBudget();
   const isEditing = Boolean(reminderToEdit);
 
   const expenseCategories = categories.filter((c) => c.type === 'expense');
@@ -46,6 +56,28 @@ export const NewReminderModal: React.FC<NewReminderModalProps> = ({
     reminderToEdit?.recurrenceInterval || 'monthly'
   );
   const [notes, setNotes] = useState(reminderToEdit?.notes || '');
+  const [alreadyPaid, setAlreadyPaid] = useState(false);
+  const [recordExpense, setRecordExpense] = useState(false);
+
+  const todayStr = (() => {
+    const now = new Date();
+    const y = now.getFullYear();
+    const m = String(now.getMonth() + 1).padStart(2, '0');
+    const d = String(now.getDate()).padStart(2, '0');
+    return `${y}-${m}-${d}`;
+  })();
+
+  const isPastDueDate = Boolean(dueDate && dueDate < todayStr);
+  const canMarkAlreadyPaid = !isEditing || reminderToEdit?.status === 'pending';
+  const nextUpcomingDueDate =
+    isRecurring && dueDate
+      ? getNextUpcomingRecurringDueDate(
+          dueDate,
+          recurrenceInterval,
+          parseInt(dueDate.split('-')[2], 10),
+          todayStr
+        )
+      : null;
 
   const mepRate = exchangeRate?.mep?.venta || exchangeRate?.venta || 1400;
   const oficialRate = exchangeRate?.oficial?.venta || 1400;
@@ -79,6 +111,9 @@ export const NewReminderModal: React.FC<NewReminderModalProps> = ({
         recurrenceInterval: isRecurring ? recurrenceInterval : undefined,
         notes: notes.trim(),
       });
+      if (alreadyPaid && reminderToEdit.status === 'pending') {
+        await markReminderAlreadyPaid(reminderToEdit.id);
+      }
     } else {
       await addReminder({
         title: title.trim(),
@@ -90,6 +125,8 @@ export const NewReminderModal: React.FC<NewReminderModalProps> = ({
         isRecurring,
         recurrenceInterval: isRecurring ? recurrenceInterval : undefined,
         notes: notes.trim() || undefined,
+        alreadyPaid,
+        recordExpense: alreadyPaid && recordExpense,
       });
     }
 
@@ -290,6 +327,69 @@ export const NewReminderModal: React.FC<NewReminderModalProps> = ({
             )}
           </div>
 
+          {/* Already Paid Toggle (for past-due bills or already settled cycles) */}
+          {canMarkAlreadyPaid && (
+            <div
+              className={`border rounded-2xl p-3.5 flex flex-col gap-2.5 transition-colors ${
+                alreadyPaid
+                  ? 'bg-emerald-500/10 border-emerald-500/40'
+                  : isPastDueDate
+                  ? 'bg-amber-500/10 border-amber-500/35'
+                  : 'bg-surfaceElevated border-surfaceBorder'
+              }`}
+            >
+              <label className="flex items-center justify-between cursor-pointer gap-2">
+                <div className="flex items-center gap-2.5 min-w-0">
+                  <CheckCheck
+                    className={`w-4 h-4 shrink-0 ${
+                      alreadyPaid ? 'text-emerald-400' : 'text-slate-400'
+                    }`}
+                  />
+                  <div className="min-w-0">
+                    <div className="flex items-center gap-1.5 flex-wrap">
+                      <span className="text-xs font-semibold text-slate-100">
+                        Ya pagué este período
+                      </span>
+                      {isPastDueDate && !alreadyPaid && (
+                        <span className="text-[10px] font-bold px-1.5 py-0.5 rounded-md bg-amber-500/20 text-amber-300 border border-amber-500/30">
+                          Fecha pasada
+                        </span>
+                      )}
+                    </div>
+                    <span className="text-[11px] text-slate-400 block mt-0.5">
+                      {isRecurring && nextUpcomingDueDate
+                        ? `No aparecerá vencido: se agendará directo para ${nextUpcomingDueDate}.`
+                        : 'Se guardará como saldado en el historial sin aparecer pendiente.'}
+                    </span>
+                  </div>
+                </div>
+                <input
+                  type="checkbox"
+                  checked={alreadyPaid}
+                  onChange={(e) => {
+                    setAlreadyPaid(e.target.checked);
+                    if (!e.target.checked) setRecordExpense(false);
+                  }}
+                  className="w-4 h-4 accent-emerald-500 rounded shrink-0"
+                />
+              </label>
+
+              {!isEditing && alreadyPaid && parsedAmount > 0 && (
+                <label className="pt-2.5 border-t border-emerald-500/20 flex items-center justify-between cursor-pointer gap-2 animate-fadeIn">
+                  <span className="text-[11px] text-emerald-200/90">
+                    Registrar también el gasto en movimientos ({dueDate})
+                  </span>
+                  <input
+                    type="checkbox"
+                    checked={recordExpense}
+                    onChange={(e) => setRecordExpense(e.target.checked)}
+                    className="w-4 h-4 accent-emerald-500 rounded shrink-0"
+                  />
+                </label>
+              )}
+            </div>
+          )}
+
           {/* Optional notes (client number, payment instructions) */}
           <div className="flex flex-col gap-1.5">
             <label className="text-xs font-semibold text-slate-300">
@@ -320,7 +420,17 @@ export const NewReminderModal: React.FC<NewReminderModalProps> = ({
               ) : (
                 <Plus className="w-4 h-4 stroke-[2.5]" />
               )}
-              <span>{isEditing ? 'Guardar Cambios' : 'Guardar en Radar'}</span>
+              <span>
+                {isEditing
+                  ? alreadyPaid
+                    ? 'Guardar y marcar pagado'
+                    : 'Guardar Cambios'
+                  : alreadyPaid
+                  ? isRecurring && nextUpcomingDueDate
+                    ? `Guardar (próximo: ${nextUpcomingDueDate})`
+                    : 'Guardar como Pagado'
+                  : 'Guardar en Radar'}
+              </span>
             </button>
           </div>
         </form>

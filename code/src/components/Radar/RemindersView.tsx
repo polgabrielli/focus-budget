@@ -22,6 +22,7 @@ import {
   Clock,
   Plus,
   Check,
+  CheckCheck,
   Calendar,
   Download,
   Trash2,
@@ -61,6 +62,7 @@ export const RemindersView: React.FC = () => {
     commitments,
     categories,
     payReminder,
+    markReminderAlreadyPaid,
     deleteReminder,
     getReminderPayments,
     activeCurrency,
@@ -598,7 +600,21 @@ export const RemindersView: React.FC = () => {
                     )}
                   </div>
 
-                  <div className="flex items-center gap-1.5 ml-auto">
+                  <div className="flex items-center gap-1.5 ml-auto flex-wrap justify-end">
+                    <button
+                      type="button"
+                      onClick={() => void markReminderAlreadyPaid(reminder.id)}
+                      className="flex items-center gap-1 px-2.5 py-2 min-h-[38px] bg-emerald-500/15 hover:bg-emerald-500/25 text-emerald-300 border border-emerald-500/35 text-xs font-semibold rounded-xl transition-colors active-press"
+                      title={
+                        reminder.isRecurring
+                          ? 'Marcar este período como ya pagado y pasar al próximo vencimiento (sin duplicar gasto)'
+                          : 'Marcar como ya pagado sin registrar un gasto nuevo'
+                      }
+                    >
+                      <CheckCheck className="w-3.5 h-3.5" />
+                      <span>Ya pagué</span>
+                    </button>
+
                     {!isVariable && (
                       <button
                         type="button"
@@ -696,12 +712,17 @@ export const RemindersView: React.FC = () => {
                   key={r.id}
                   className="bg-surface/70 border border-surfaceBorder rounded-2xl p-3 flex items-center justify-between text-xs"
                 >
-                  <div className="flex items-center gap-2">
-                    <Check className="w-4 h-4 text-emerald-400" />
-                    <span className="font-semibold text-slate-200">{r.title}</span>
+                  <div className="flex items-center gap-2 min-w-0">
+                    <Check className="w-4 h-4 text-emerald-400 shrink-0" />
+                    <div className="flex flex-col min-w-0">
+                      <span className="font-semibold text-slate-200 truncate">{r.title}</span>
+                      <span className="text-[11px] text-slate-400 tabular-nums">{r.dueDate}</span>
+                    </div>
                   </div>
-                  <span className="font-mono tabular-nums font-bold text-slate-300">
-                    {r.currency === 'ARS' ? '$' : 'US$'} {r.amount.toLocaleString('es-AR')}
+                  <span className="font-mono tabular-nums font-bold text-slate-300 shrink-0">
+                    {r.amount > 0
+                      ? `${r.currency === 'ARS' ? '$' : 'US$'} ${r.amount.toLocaleString('es-AR')}`
+                      : 'Pagado'}
                   </span>
                 </div>
               ))}

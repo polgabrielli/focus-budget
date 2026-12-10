@@ -8,6 +8,75 @@ export const RECURRENCE_LABELS: Record<RecurrenceInterval, string> = {
   yearly: 'Anual',
 };
 
+export function getNextRecurringDueDate(
+  currentDueDate: string,
+  interval: RecurrenceInterval = 'monthly',
+  recurrenceDay?: number | null
+): string {
+  const [yearStr, monthStr, dayStr] = currentDueDate.split('-');
+  let year = parseInt(yearStr, 10);
+  let month = parseInt(monthStr, 10);
+  const currentDay = parseInt(dayStr, 10);
+
+  if (interval === 'weekly' || interval === 'biweekly') {
+    const d = new Date(year, month - 1, currentDay);
+    d.setDate(d.getDate() + (interval === 'weekly' ? 7 : 14));
+    const y = d.getFullYear();
+    const m = String(d.getMonth() + 1).padStart(2, '0');
+    const day = String(d.getDate()).padStart(2, '0');
+    return `${y}-${m}-${day}`;
+  }
+
+  const day = recurrenceDay || currentDay;
+
+  if (interval === 'yearly') {
+    year += 1;
+  } else {
+    month += interval === 'bimonthly' ? 2 : 1;
+    while (month > 12) {
+      month -= 12;
+      year += 1;
+    }
+  }
+
+  const maxDays = new Date(year, month, 0).getDate();
+  const clampedDay = Math.min(day, maxDays);
+
+  const formattedMonth = String(month).padStart(2, '0');
+  const formattedDay = String(clampedDay).padStart(2, '0');
+  return `${year}-${formattedMonth}-${formattedDay}`;
+}
+
+/**
+ * Advances a recurring due date at least one cycle forward, continuing until the resulting
+ * date is strictly after `todayStr` so marking an overdue bill as already paid schedules the
+ * next upcoming occurrence instead of remaining overdue.
+ */
+export function getNextUpcomingRecurringDueDate(
+  currentDueDate: string,
+  interval: RecurrenceInterval = 'monthly',
+  recurrenceDay?: number | null,
+  todayStr?: string
+): string {
+  const refToday =
+    todayStr ||
+    (() => {
+      const now = new Date();
+      const y = now.getFullYear();
+      const m = String(now.getMonth() + 1).padStart(2, '0');
+      const d = String(now.getDate()).padStart(2, '0');
+      return `${y}-${m}-${d}`;
+    })();
+
+  let next = getNextRecurringDueDate(currentDueDate, interval, recurrenceDay);
+  let guard = 0;
+  while (next <= refToday && guard < 120) {
+    next = getNextRecurringDueDate(next, interval, recurrenceDay);
+    guard += 1;
+  }
+  return next;
+}
+
 function formatReminderAmountText(reminder: Reminder): string {
   const currencySymbol = reminder.currency === 'ARS' ? '$' : 'US$';
   if (reminder.isVariableAmount && reminder.amount <= 0) {

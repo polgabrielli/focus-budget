@@ -26,6 +26,10 @@ import {
   loadNotificationSettings,
   saveNotificationSettings,
 } from '../services/notificationService';
+import {
+  getNextRecurringDueDate,
+  getNextUpcomingRecurringDueDate,
+} from '../services/calendarService';
 
 export type AppView = 'dial' | 'commitments' | 'reminders';
 
@@ -169,6 +173,8 @@ interface BudgetContextType {
     recurrenceInterval?: RecurrenceInterval;
     recurrenceDay?: number | null;
     notes?: string;
+    alreadyPaid?: boolean;
+    recordExpense?: boolean;
   }) => Promise<Reminder>;
   updateReminder: (
     id: string,
@@ -190,6 +196,7 @@ interface BudgetContextType {
   ) => Promise<void>;
   getReminderPayments: (reminderId: string) => Promise<Transaction[]>;
   payReminder: (reminderId: string, customAmount?: number, paymentDate?: string) => Promise<void>;
+  markReminderAlreadyPaid: (reminderId: string) => Promise<void>;
   deleteReminder: (id: string) => Promise<void>;
   restoreBackup: (payload: {
     transactions?: Transaction[];
@@ -258,45 +265,6 @@ export function getYesterdayString(): string {
   const month = String(yesterday.getMonth() + 1).padStart(2, '0');
   const day = String(yesterday.getDate()).padStart(2, '0');
   return `${year}-${month}-${day}`;
-}
-
-function getNextRecurringDueDate(
-  currentDueDate: string,
-  interval: RecurrenceInterval = 'monthly',
-  recurrenceDay?: number | null
-): string {
-  const [yearStr, monthStr, dayStr] = currentDueDate.split('-');
-  let year = parseInt(yearStr, 10);
-  let month = parseInt(monthStr, 10);
-  const currentDay = parseInt(dayStr, 10);
-
-  if (interval === 'weekly' || interval === 'biweekly') {
-    const d = new Date(year, month - 1, currentDay);
-    d.setDate(d.getDate() + (interval === 'weekly' ? 7 : 14));
-    const y = d.getFullYear();
-    const m = String(d.getMonth() + 1).padStart(2, '0');
-    const day = String(d.getDate()).padStart(2, '0');
-    return `${y}-${m}-${day}`;
-  }
-
-  const day = recurrenceDay || currentDay;
-
-  if (interval === 'yearly') {
-    year += 1;
-  } else {
-    month += interval === 'bimonthly' ? 2 : 1;
-    while (month > 12) {
-      month -= 12;
-      year += 1;
-    }
-  }
-
-  const maxDays = new Date(year, month, 0).getDate();
-  const clampedDay = Math.min(day, maxDays);
-
-  const formattedMonth = String(month).padStart(2, '0');
-  const formattedDay = String(clampedDay).padStart(2, '0');
-  return `${year}-${formattedMonth}-${formattedDay}`;
 }
 
 const VALID_RECURRENCE_INTERVALS: RecurrenceInterval[] = [
@@ -1095,12 +1063,25 @@ export const BudgetProvider: React.FC<{ children: React.ReactNode }> = ({ childr
     recurrenceInterval?: RecurrenceInterval;
     recurrenceDay?: number | null;
     notes?: string;
+    alreadyPaid?: boolean;
+    recordExpense?: boolean;
   }): Promise<Reminder> => {
     const nowIso = new Date().toISOString();
     const isVariable = Boolean(params.isVariableAmount || params.amount <= 0);
     const interval: RecurrenceInterval | undefined = params.isRecurring
       ? params.recurrenceInterval || 'monthly'
       : undefined;
+    const recurrenceDay = params.isRecurring
+      ? params.recurrenceDay || parseInt(params.dueDate.split('-')[2], 10)
+      : null;
+
+    const alreadyPaid = Boolean(params.alreadyPaid);
+    const effectiveDueDate =
+      alreadyPaid && params.isRecurring
+        ? getNextUpcomingRecurringDueDate(params.dueDate, interval || 'monthly', recurrenceDay, getTodayString())
+        : params.dueDate;
+    const initialStatus: Reminder['status'] =
+      alreadyPaid && !params.isRecurring ? 'paid' : 'pending';
 
     const newReminder: Reminder = {
       id: generateUUID(),
@@ -1108,23 +1089,36 @@ export const BudgetProvider: React.FC<{ children: React.ReactNode }> = ({ childr
       amount: Math.max(0, params.amount),
       isVariableAmount: isVariable,
       currency: params.currency,
-      dueDate: params.dueDate,
+      dueDate: effectiveDueDate,
       categoryId: params.categoryId,
       isRecurring: params.isRecurring,
       recurrenceInterval: interval,
-      recurrenceDay: params.isRecurring
-        ? params.recurrenceDay || parseInt(params.dueDate.split('-')[2], 10)
-        : null,
+      recurrenceDay,
       notes: params.notes?.trim() || '',
-      status: 'pending',
-      paidDate: null,
+      status: initialStatus,
+      paidDate: alreadyPaid ? nowIso : null,
       createdAt: nowIso,
       updatedAt: nowIso,
       deletedAt: null,
     };
 
     await db.reminders.add(newReminder);
-    await refreshData();
+
+    if (alreadyPaid && params.recordExpense && newReminder.amount > 0) {
+      await addTransactionInternal({
+        amount: newReminder.amount,
+        categoryId: newReminder.categoryId,
+        subTag: newReminder.title,
+        note: `Pago de servicio: ${newReminder.title}`,
+        type: 'expense',
+        currency: newReminder.currency,
+        reminderId: newReminder.id,
+        date: params.dueDate,
+      });
+    } else {
+      await refreshData();
+    }
+
     return newReminder;
   };
 
@@ -1241,6 +1235,35 @@ export const BudgetProvider: React.FC<{ children: React.ReactNode }> = ({ childr
       },
       { previousReminder: previousReminderSnapshot }
     );
+  };
+
+  // Mark an existing reminder period as already paid WITHOUT creating a duplicate expense transaction
+  const markReminderAlreadyPaid = async (reminderId: string) => {
+    const reminder = await db.reminders.get(reminderId);
+    if (!reminder) return;
+
+    const nowIso = new Date().toISOString();
+    if (reminder.isRecurring) {
+      const nextDueDate = getNextUpcomingRecurringDueDate(
+        reminder.dueDate,
+        reminder.recurrenceInterval || 'monthly',
+        reminder.recurrenceDay,
+        getTodayString()
+      );
+      await db.reminders.update(reminderId, {
+        dueDate: nextDueDate,
+        paidDate: nowIso,
+        status: 'pending',
+        updatedAt: nowIso,
+      });
+    } else {
+      await db.reminders.update(reminderId, {
+        status: 'paid',
+        paidDate: nowIso,
+        updatedAt: nowIso,
+      });
+    }
+    await refreshData();
   };
 
   // Delete Reminder (Soft-delete)
@@ -1734,6 +1757,7 @@ export const BudgetProvider: React.FC<{ children: React.ReactNode }> = ({ childr
         updateReminder,
         getReminderPayments,
         payReminder,
+        markReminderAlreadyPaid,
         deleteReminder,
         restoreBackup,
         monthBalances,

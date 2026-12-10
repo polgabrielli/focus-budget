@@ -3,11 +3,18 @@ import { useBudget } from '../../context/BudgetContext';
 import { calculateDueUrgency } from '../../services/calendarService';
 import { CategoryIcon } from '../Common/CategoryIcon';
 import { type Reminder } from '../../types';
-import { Check, Clock, ChevronRight, Pencil } from 'lucide-react';
+import { Check, CheckCheck, Clock, ChevronRight, Pencil } from 'lucide-react';
 import confetti from 'canvas-confetti';
 
 export const RadarWidget: React.FC = () => {
-  const { activeReminders, categories, payReminder, setActiveView, openKeypad } = useBudget();
+  const {
+    activeReminders,
+    categories,
+    payReminder,
+    markReminderAlreadyPaid,
+    setActiveView,
+    openKeypad,
+  } = useBudget();
   const [payingId, setPayingId] = useState<string | null>(null);
 
   if (activeReminders.length === 0) {
@@ -126,6 +133,18 @@ export const RadarWidget: React.FC = () => {
                 </div>
 
                 <div className="flex items-center gap-1.5">
+                  {urgency.daysDiff < 0 && (
+                    <button
+                      type="button"
+                      onClick={() => void markReminderAlreadyPaid(reminder.id)}
+                      className="p-2 min-w-[36px] min-h-[36px] flex items-center justify-center rounded-xl bg-emerald-500/15 hover:bg-emerald-500/25 text-emerald-300 border border-emerald-500/35 active-press"
+                      title="Marcar este período como ya pagado (sin registrar gasto)"
+                      aria-label={`Marcar ${reminder.title} como ya pagado`}
+                    >
+                      <CheckCheck className="w-3.5 h-3.5" />
+                    </button>
+                  )}
+
                   {!isVariable && (
                     <button
                       type="button"

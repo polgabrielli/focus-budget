@@ -199,5 +199,118 @@ describe('Radar de Vencimientos & Sincronización (Fase 3)', () => {
         expect(screen.getByText('Avisar también fechas límite de deudas')).toBeInTheDocument();
       });
     });
+
+    it('adds a past-due recurring reminder marked as already paid, scheduling the next upcoming cycle without duplicating an expense', async () => {
+      render(
+        <BudgetProvider>
+          <RemindersView />
+        </BudgetProvider>
+      );
+
+      const past = new Date();
+      past.setDate(past.getDate() - 7);
+      const pastStr = `${past.getFullYear()}-${String(past.getMonth() + 1).padStart(2, '0')}-${String(
+        past.getDate()
+      ).padStart(2, '0')}`;
+      const now = new Date();
+      const todayStr = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(
+        now.getDate()
+      ).padStart(2, '0')}`;
+
+      fireEvent.click(screen.getByRole('button', { name: /Nuevo/i }));
+
+      fireEvent.change(screen.getByPlaceholderText(/Internet Fibertel/i), {
+        target: { value: 'Aysa' },
+      });
+      fireEvent.click(screen.getByText(/El monto varía cada vez/i));
+
+      const dateInput = document.querySelector('input[type="date"]') as HTMLInputElement;
+      fireEvent.change(dateInput, { target: { value: pastStr } });
+
+      expect(screen.getByText('Fecha pasada')).toBeInTheDocument();
+
+      // Mark current past period as already paid
+      fireEvent.click(screen.getByText(/Ya pagué este período/i));
+
+      fireEvent.click(screen.getByRole('button', { name: /Guardar \(próximo:/i }));
+
+      await waitFor(async () => {
+        const inDb = await db.reminders.where('title').equals('Aysa').first();
+        expect(inDb).toBeDefined();
+        expect(inDb?.status).toBe('pending');
+        expect(inDb?.paidDate).toBeTruthy();
+        expect(inDb!.dueDate > todayStr).toBe(true);
+
+        // No duplicate transaction created
+        const txs = await db.transactions.toArray();
+        expect(txs).toHaveLength(0);
+      });
+    });
+
+    it('adds a past-due one-off reminder marked as already paid directly to paid history (not pending)', async () => {
+      render(
+        <BudgetProvider>
+          <RemindersView />
+        </BudgetProvider>
+      );
+
+      fireEvent.click(screen.getByRole('button', { name: /Nuevo/i }));
+
+      fireEvent.change(screen.getByPlaceholderText(/Internet Fibertel/i), {
+        target: { value: 'Patente Anual' },
+      });
+      fireEvent.change(screen.getByPlaceholderText('0'), {
+        target: { value: '35000' },
+      });
+
+      // Turn OFF recurring (one-off)
+      fireEvent.click(screen.getByText(/¿Es un pago recurrente\?/i));
+      // Turn ON already paid
+      fireEvent.click(screen.getByText(/Ya pagué este período/i));
+
+      fireEvent.click(screen.getByRole('button', { name: /Guardar como Pagado/i }));
+
+      await waitFor(async () => {
+        const inDb = await db.reminders.where('title').equals('Patente Anual').first();
+        expect(inDb).toBeDefined();
+        expect(inDb?.status).toBe('paid');
+        expect(inDb?.paidDate).toBeTruthy();
+        expect(await db.transactions.count()).toBe(0);
+      });
+
+      await waitFor(() => {
+        expect(screen.getByText(/Historial de pagos saldados \(1\)/i)).toBeInTheDocument();
+      });
+    });
+
+    it('marks an existing pending reminder as already paid via "Ya pagué" without creating a transaction', async () => {
+      render(
+        <BudgetProvider>
+          <TestRadarWrapper />
+        </BudgetProvider>
+      );
+
+      fireEvent.click(screen.getByText('Crear Vencimiento Test'));
+
+      await waitFor(() => {
+        expect(screen.getAllByText('Internet Fibertel').length).toBeGreaterThan(0);
+      });
+
+      const alreadyPaidBtn = screen.getByRole('button', { name: /Ya pagué/i });
+      fireEvent.click(alreadyPaidBtn);
+
+      const now = new Date();
+      const todayStr = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(
+        now.getDate()
+      ).padStart(2, '0')}`;
+
+      await waitFor(async () => {
+        const remindersInDb = await db.reminders.toArray();
+        expect(remindersInDb).toHaveLength(1);
+        expect(remindersInDb[0].dueDate > todayStr).toBe(true);
+        expect(remindersInDb[0].paidDate).toBeTruthy();
+        expect(await db.transactions.count()).toBe(0);
+      });
+    });
   });
 });
