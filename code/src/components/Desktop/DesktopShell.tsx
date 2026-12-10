@@ -422,23 +422,23 @@ export const DesktopShell: React.FC = () => {
             <DesktopSyncView />
           </main>
         ) : activeView === 'dial' ? (
-          <main className="w-full max-w-md lg:max-w-5xl mx-auto flex flex-col lg:grid lg:grid-cols-12 lg:gap-6 lg:px-6 items-center lg:items-start animate-fadeIn">
+          <main className="w-full max-w-md lg:max-w-5xl mx-auto flex flex-col lg:grid lg:grid-cols-12 lg:gap-6 lg:px-6 lg:pt-4 items-center lg:items-start animate-fadeIn">
             <div className="w-full lg:col-span-6 flex flex-col items-center">
               <UrgentAlertBanner />
               <BudgetDial />
               <CategoryGrid mode="launcher" />
             </div>
-            <div className="w-full lg:col-span-6 flex flex-col items-center lg:pt-2">
+            <div className="w-full lg:col-span-6 flex flex-col items-center">
               <RadarWidget />
               <RecentTransactionsList />
             </div>
           </main>
         ) : activeView === 'reminders' ? (
-          <main className="w-full mt-2 animate-fadeIn">
+          <main className="w-full mt-2 lg:mt-4 animate-fadeIn">
             <RemindersView />
           </main>
         ) : (
-          <main className="w-full mt-2 animate-fadeIn">
+          <main className="w-full mt-2 lg:mt-4 animate-fadeIn">
             <CommitmentsView />
           </main>
         )}
