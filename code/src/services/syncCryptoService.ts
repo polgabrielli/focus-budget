@@ -476,13 +476,115 @@ export function isAllowedLanHttpsUrl(rawUrl: string): boolean {
   }
 }
 
+function encodeCompactFingerprint(fp: string): string {
+  const clean = fp.trim();
+  if (/^[0-9a-fA-F]{2}(:[0-9a-fA-F]{2})*$/.test(clean)) {
+    const parts = clean.split(':');
+    const bytes = new Uint8Array(parts.length);
+    for (let i = 0; i < parts.length; i += 1) {
+      bytes[i] = parseInt(parts[i], 16);
+    }
+    return toBase64Url(bytes);
+  }
+  return `=${clean}`;
+}
+
+function decodeCompactFingerprint(encoded: string): string {
+  if (encoded.startsWith('=')) {
+    return encoded.slice(1);
+  }
+  const bytes = fromBase64Url(encoded);
+  return Array.from(bytes)
+    .map((b) => b.toString(16).padStart(2, '0').toUpperCase())
+    .join(':');
+}
+
+/**
+ * Compact v2 pairing QR encoding (~360 chars -> QR Version 11 instead of Version 22)
+ * so mobile cameras and jsQR can decode it reliably and rapidly from a monitor screen.
+ */
 export function encodePairingQrString(payload: PairingQrPayload): string {
-  const json = JSON.stringify(payload);
-  return `focusbudget://pair?d=${toBase64Url(encoder.encode(json))}`;
+  const compact = [
+    2,
+    payload.pairingId,
+    payload.desktopId,
+    payload.desktopName.slice(0, 64),
+    payload.urls,
+    payload.pairingSecret,
+    payload.desktopPubKey,
+    encodeCompactFingerprint(payload.caFingerprint),
+    Math.floor(payload.expiresAt / 1000),
+  ];
+  return `FB2:${JSON.stringify(compact)}`;
 }
 
 export function parsePairingQrString(rawInput: string): PairingQrPayload {
   const trimmed = rawInput.trim();
+
+  // Compact v2 format: FB2:[2, pairingId, desktopId, desktopName, urls, pairingSecret, desktopPubKey, fp, expiresSec]
+  if (trimmed.startsWith('FB2:')) {
+    let arr: unknown;
+    try {
+      arr = JSON.parse(trimmed.slice(4));
+    } catch {
+      throw new Error('El código QR escaneado no corresponde a Focus Budget.');
+    }
+
+    if (!Array.isArray(arr) || arr.length < 9 || arr[0] !== 2) {
+      throw new Error('Formato de QR inválido.');
+    }
+
+    const [
+      ,
+      pairingId,
+      desktopId,
+      desktopName,
+      rawUrls,
+      pairingSecret,
+      desktopPubKey,
+      compactFp,
+      expiresSec,
+    ] = arr;
+
+    const urls = Array.isArray(rawUrls)
+      ? rawUrls.filter((u): u is string => typeof u === 'string' && isAllowedLanHttpsUrl(u))
+      : [];
+
+    if (urls.length === 0) {
+      throw new Error('El QR no contiene direcciones HTTPS válidas de tu red local.');
+    }
+
+    if (
+      typeof pairingId !== 'string' ||
+      typeof desktopId !== 'string' ||
+      typeof desktopName !== 'string' ||
+      typeof pairingSecret !== 'string' ||
+      typeof desktopPubKey !== 'string' ||
+      typeof compactFp !== 'string' ||
+      typeof expiresSec !== 'number'
+    ) {
+      throw new Error('Faltan campos de seguridad obligatorios en el código QR.');
+    }
+
+    const expiresAt = expiresSec * 1000;
+    if (Date.now() > expiresAt) {
+      throw new Error('El código QR expiró (validez 120s). Generá uno nuevo en tu PC.');
+    }
+
+    return {
+      v: 1,
+      pairingId,
+      desktopId,
+      desktopName: desktopName.slice(0, 64),
+      urls,
+      pairingSecret,
+      desktopPubKey,
+      caFingerprint: decodeCompactFingerprint(compactFp),
+      expiresAt,
+    };
+  }
+
+  // Legacy v1 format: focusbudget://pair?d=<base64url(json)> or raw JSON object
   let jsonStr = trimmed;
 
   if (trimmed.startsWith('focusbudget://pair')) {

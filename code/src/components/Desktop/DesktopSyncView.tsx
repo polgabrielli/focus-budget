@@ -229,12 +229,16 @@ export const DesktopSyncView: React.FC = () => {
               <img
                 src={caWizard.qrDataUrl}
                 alt="QR Certificado CA Personal"
-                className="w-48 h-48 rounded-xl bg-white p-2"
+                className="w-56 h-56 rounded-2xl bg-white p-3"
+                style={{ imageRendering: 'pixelated' }}
               />
               <p className="text-[11px] text-slate-300 leading-relaxed">
                 Escaneá con la <strong>Cámara de iOS</strong> para instalar tu CA personal acotada
                 (<code>Name Constraints</code> solo red local). Verificá que el SHA-256 coincida:
               </p>
+              <code className="text-[11px] font-mono text-indigo-300 bg-surface px-2.5 py-1.5 rounded-lg break-all border border-surfaceBorder select-all">
+                {caWizard.url}
+              </code>
               <code className="text-[10px] font-mono text-emerald-300 bg-surface p-2 rounded-lg break-all border border-surfaceBorder">
                 {caWizard.caFingerprint}
               </code>
@@ -285,7 +289,8 @@ export const DesktopSyncView: React.FC = () => {
                   <img
                     src={pairing.qrDataUrl}
                     alt="QR Vinculación Focus Budget"
-                    className="w-56 h-56 rounded-xl bg-white p-2"
+                    className="w-64 h-64 sm:w-72 sm:h-72 rounded-2xl bg-white p-3"
+                    style={{ imageRendering: 'pixelated' }}
                   />
                   <p className="text-[11px] text-slate-400">
                     Abrí Focus Budget en tu iPhone → <strong>Datos e IA → Sync QR → Escanear QR</strong>.

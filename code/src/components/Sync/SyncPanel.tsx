@@ -42,6 +42,8 @@ export const SyncPanel: React.FC = () => {
   const [statusMessage, setStatusMessage] = useState<{
     tone: 'info' | 'success' | 'error' | 'warning';
     text: string;
+    actionUrl?: string;
+    actionLabel?: string;
   } | null>(null);
   const [pendingSas, setPendingSas] = useState<{
     sasCode: string;
@@ -61,6 +63,23 @@ export const SyncPanel: React.FC = () => {
   const handleQrScanned = useCallback(
     async (rawQr: string) => {
       setIsScanning(false);
+      const trimmed = rawQr.trim();
+
+      // Helpful guard if the user scanned the 1st-time CA installer QR instead of the pairing QR
+      if (
+        /^http:\/\/(192\.168\.\d{1,3}\.\d{1,3}|10\.\d{1,3}\.\d{1,3}\.\d{1,3}|172\.(1[6-9]|2\d|3[0-1])\.\d{1,3}\.\d{1,3}|127\.0\.0\.1|[a-z0-9-]+\.local)(:\d+)?\/setup\/[A-Za-z0-9_-]+$/i.test(
+          trimmed
+        )
+      ) {
+        setStatusMessage({
+          tone: 'warning',
+          text: 'Escaneaste el QR del Certificado CA (paso único de 1ª vez). Abrilo para instalar el certificado en tu teléfono y luego generá el "QR para vincular teléfono" en tu PC.',
+          actionUrl: trimmed,
+          actionLabel: 'Abrir instalador del Certificado CA',
+        });
+        return;
+      }
+
       setIsBusy(true);
       setStatusMessage({
         tone: 'info',
@@ -68,7 +87,7 @@ export const SyncPanel: React.FC = () => {
       });
 
       try {
-        const result = await completeQrPairing(rawQr);
+        const result = await completeQrPairing(trimmed);
         await loadPeers();
         setPendingSas({
           sasCode: result.sasCode,
@@ -226,7 +245,7 @@ export const SyncPanel: React.FC = () => {
 
       {/* QR Scanner or Trigger Button */}
       {isScanning ? (
-        <QrScanner onScan={(raw) => void handleQrScanned(raw)} onCancel={() => setIsScanning(false)} />
+        <QrScanner onScan={handleQrScanned} onCancel={() => setIsScanning(false)} />
       ) : (
         <button
           type="button"
@@ -260,7 +279,19 @@ export const SyncPanel: React.FC = () => {
           ) : statusMessage.tone === 'error' || statusMessage.tone === 'warning' ? (
             <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" />
           ) : null}
-          <span className="leading-relaxed">{statusMessage.text}</span>
+          <div className="flex flex-col gap-2 min-w-0">
+            <span className="leading-relaxed">{statusMessage.text}</span>
+            {statusMessage.actionUrl && (
+              <a
+                href={statusMessage.actionUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex items-center justify-center py-2 px-3 rounded-xl bg-amber-500/20 hover:bg-amber-500/30 border border-amber-400/40 text-amber-100 font-bold text-xs"
+              >
+                {statusMessage.actionLabel || 'Abrir enlace'}
+              </a>
+            )}
+          </div>
         </div>
       )}
     </div>

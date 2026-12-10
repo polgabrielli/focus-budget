@@ -275,9 +275,13 @@ export class LanSyncServer {
 
     const qrString = encodePairingQrString(qrPayload);
     const qrDataUrl = await QRCode.toDataURL(qrString, {
-      width: 280,
-      margin: 2,
-      errorCorrectionLevel: 'M',
+      width: 512,
+      margin: 4,
+      errorCorrectionLevel: 'L',
+      color: {
+        dark: '#000000',
+        light: '#FFFFFF',
+      },
     });
 
     this.activePairing = {
@@ -512,7 +516,15 @@ export class LanSyncServer {
     const actualAddr = this.caWizardServer.address();
     const actualPort = actualAddr && typeof actualAddr === 'object' ? actualAddr.port : wizardPort;
     const url = `http://${primaryLanIp}:${actualPort}${setupUrlPath}`;
-    const qrDataUrl = await QRCode.toDataURL(url, { width: 240, margin: 2 });
+    const qrDataUrl = await QRCode.toDataURL(url, {
+      width: 400,
+      margin: 4,
+      errorCorrectionLevel: 'M',
+      color: {
+        dark: '#000000',
+        light: '#FFFFFF',
+      },
+    });
 
     this.caWizardTimer = setTimeout(() => this.stopCaWizard(), 120_000);
     this.onStateChanged?.();

@@ -184,8 +184,29 @@ describe('syncCryptoService (E2EE + PFS + QR validation)', () => {
     });
 
     const parsed = parsePairingQrString(qrString);
+    // Compact v2 format stays short enough for low-density QR scanning
+    expect(qrString.startsWith('FB2:')).toBe(true);
+    expect(qrString.length).toBeLessThan(420);
+    expect(parsed.caFingerprint).toBe('AB:CD:EF');
     // Public URL silently stripped, private LAN HTTPS URL retained
     expect(parsed.urls).toEqual(['https://192.168.1.50:47821']);
+
+    // Legacy v1 focusbudget://pair?d=... format remains backwards-compatible
+    const legacyPayload = {
+      v: 1,
+      pairingId: 'legacy-p1',
+      desktopId: 'd1',
+      desktopName: 'Windows PC',
+      urls: ['https://192.168.1.50:47821'],
+      pairingSecret: toBase64Url(randomBytes(32)),
+      desktopPubKey: toBase64Url(randomBytes(65)),
+      caFingerprint: 'AA:BB:CC:DD',
+      expiresAt: Date.now() + 60_000,
+    };
+    const legacyB64 = toBase64Url(new TextEncoder().encode(JSON.stringify(legacyPayload)));
+    const parsedLegacy = parsePairingQrString(`focusbudget://pair?d=${legacyB64}`);
+    expect(parsedLegacy.pairingId).toBe('legacy-p1');
+    expect(parsedLegacy.caFingerprint).toBe('AA:BB:CC:DD');
 
     // Expired QR rejected
     const expiredQr = encodePairingQrString({
